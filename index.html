@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'"
+      content="default-src 'self'; img-src 'self' data: file:; style-src 'self'; script-src 'self'; font-src 'self'"
     />
     <title>NetShell Play</title>
     <link rel="stylesheet" href="styles.css" />
@@ -25,6 +25,7 @@
 
     <main class="stage">
       <section class="shelf" aria-label="Games">
+        <div id="game-index" class="game-index" role="listbox" aria-label="Jump to a letter"></div>
         <div id="games" class="games" role="listbox" aria-label="Games on this platform"></div>
         <p id="empty" class="empty" hidden>
           No games in the library yet — point <strong>Manage</strong> at your games folder, or let
@@ -49,8 +50,9 @@
     </main>
 
     <footer class="hints">
-      <span><kbd>←</kbd><kbd>→</kbd> Platform</span>
+      <span><span class="pad-key wide">L1</span><span class="pad-key wide">R1</span> Platform</span>
       <span><kbd>↑</kbd><kbd>↓</kbd> Game</span>
+      <span><kbd>←</kbd> Letters</span>
       <span><kbd>Enter</kbd> / <span class="pad-key">A</span> Play</span>
       <span><kbd>Esc</kbd> / <span class="pad-key">B</span> Back</span>
       <span><kbd>M</kbd> / <span class="pad-key wide">Start</span> Manage</span>

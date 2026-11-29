@@ -18,6 +18,7 @@ const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 const core = require('./vendor/netshell-core')
 const paths = require('./paths')
@@ -161,6 +162,46 @@ function art() {
   return artCache
 }
 
+/**
+ * The platform pictures RGSX downloads.
+ *
+ * Its catalogue lists every platform the sets cover with the folder its ROMs live in and an id; the
+ * picture is artwork/<id>.png beside it. That folder is the same slug the library scans, so a platform
+ * folder finds its own artwork without a second table. The catalogue can list a folder twice — the
+ * plain set and a RomHacks set — and the plain one comes first, which is the one that is the
+ * platform's picture rather than a hack set's.
+ */
+let artworkCache = null
+let artworkAt = 0
+
+function platformArtwork() {
+  const base = path.join(app.getPath('appData'), 'NetShell RGSX')
+  const catalogue = path.join(base, 'catalog.json')
+  let stat
+  try {
+    stat = fs.statSync(catalogue)
+  } catch {
+    return artworkCache || new Map()
+  }
+  if (artworkCache && stat.mtimeMs === artworkAt) return artworkCache
+  const map = new Map()
+  try {
+    const parsed = JSON.parse(fs.readFileSync(catalogue, 'utf8'))
+    for (const entry of Array.isArray(parsed.platforms) ? parsed.platforms : []) {
+      const folder = String(entry.folder || '').toLowerCase()
+      const id = Number(entry.id)
+      if (!folder || !Number.isFinite(id) || map.has(folder)) continue
+      const image = path.join(base, 'artwork', `${id}.png`)
+      if (fs.existsSync(image)) map.set(folder, pathToFileURL(image).href)
+    }
+  } catch {
+    // A catalogue that cannot be read costs the pictures, not the library.
+  }
+  artworkCache = map
+  artworkAt = stat.mtimeMs
+  return map
+}
+
 function coverFor(slug, romPath) {
   const entry = art()[`${slug}:${romPath}`]
   if (!entry || typeof entry !== 'object') return ''
@@ -221,6 +262,7 @@ function scan() {
     .map((platform) => ({
       slug: platform.slug,
       name: platform.name,
+      art: platformArtwork().get(platform.slug.toLowerCase()) || '',
       emulator: platform.launcher === null ? null : platform.launcher.name,
       launcher: platform.launcher === null ? null : { name: platform.launcher.name, source: platform.launcher.source },
       games: platform.games.map((game) => ({
@@ -477,6 +519,9 @@ function runSmoke() {
           padLabel: document.getElementById('pad').textContent,
           platforms: [...document.querySelectorAll('.platform')].map((chip) => chip.textContent.trim()),
           games: document.querySelectorAll('.game').length,
+          platformArt: document.querySelectorAll('.platform img').length,
+          indexKeys: document.querySelectorAll('.game-index .index-key').length,
+          indexFilled: document.querySelectorAll('.game-index .index-key:not(:disabled)').length,
           selected: document.querySelector('.game.selected .title')?.textContent || '',
           hero: document.getElementById('hero-title').textContent,
           empty: document.getElementById('empty').hidden === false,

@@ -157,6 +157,23 @@ body::before {
   transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
 }
 
+/* RGSX's platform artwork is the console's brand mark — a wide logo on white, 1900×400 or so — not a
+   square icon. At chip size the only way it reads is as a white mark on the dark pill, which is what
+   the brightness filter makes of it. */
+.platform img {
+  width: auto;
+  max-width: 84px;
+  height: 24px;
+  flex: none;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.8;
+}
+
+.platform.active img {
+  opacity: 1;
+}
+
 .platform .n {
   min-width: 22px;
   padding: 2px 8px;
@@ -194,8 +211,65 @@ body::before {
 
 .shelf {
   min-height: 0;
-  display: flex;
-  flex-direction: column;
+  min-width: 0;
+  /* The letter rail is the column to the left of the titles — 0-9 and A-Z in two columns of eighteen,
+     so the whole alphabet is on screen without a scroll the pad has no gesture for. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0 14px;
+}
+
+.game-index {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(18, minmax(0, 1fr));
+  gap: 3px 6px;
+  min-height: 0;
+}
+
+.game-index[hidden] {
+  display: none;
+}
+
+.index-key {
+  width: 44px;
+  min-height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--dim);
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  transition: color 110ms ease, background 110ms ease;
+}
+
+.index-key:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* A key with nothing under it stays legible but plainly dead, so the rail reads as the alphabet
+   rather than as whichever letters this platform happens to have. */
+.index-key:disabled {
+  color: var(--dim);
+  opacity: 0.32;
+}
+
+.index-key.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.index-key.focused {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .games {
@@ -214,7 +288,7 @@ body::before {
 
 .game {
   display: grid;
-  grid-template-columns: 64px 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 18px;
   padding: 12px 18px;
@@ -237,26 +311,8 @@ body::before {
   transform: translateX(4px);
 }
 
-.game .thumb {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
-  font-family: 'NetShell Exo 2', 'Segoe UI', sans-serif;
-  font-size: 22px;
-  color: var(--dim);
-}
-
-.game .thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .game .title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -271,6 +327,7 @@ body::before {
 }
 
 .empty {
+  grid-column: 1 / -1;
   margin: 20px 4px;
   max-width: 46ch;
   color: var(--dim);

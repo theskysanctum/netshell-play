@@ -48,8 +48,9 @@ pad through koffi, and without it the program will not start.
 
 | Action | Pad | Keyboard |
 | --- | --- | --- |
-| Change platform | D-pad / left stick left and right | `←` `→` |
+| Change platform | L1 / R1 | `PageUp` / `PageDown` |
 | Change game | D-pad / left stick up and down | `↑` `↓` |
+| Jump to a letter | D-pad left, then up and down to the letter, then A | `←`, then `↑` `↓`, then `Enter` |
 | Play | A | `Enter` or `Space` |
 | Manage the library | Start | `M` |
 | Move through Manage, choosing a control | D-pad / left stick | arrow keys |
@@ -75,7 +76,12 @@ sections are read, and the body scrolls to keep the focused control on screen �
 gesture, so nothing may depend on one. It is also sized for the sofa rather than the desk: a platform
 name is 21px, a button's label 15–18px, nothing is smaller than 16px, and the dim grey is lifted so
 it reads as quiet rather than disabled at ten feet. The shelf is sized the same way — 20px game
-titles, 64px thumbnails, 16px chips and hints — and a d-pad press scrolls the list and the platform
+titles, 16px chips and hints — and its left rail is 0-9 and A-Z in two columns of eighteen: Left
+walks into it, up and down pick a letter, A jumps the list to the first title under it and Right or B
+walks back out. The platform chips carry the artwork RGSX downloaded for that folder (its
+`catalog.json` names each platform's `artwork/<id>.png`), drawn as a white brand mark beside the
+name: those files are the console's logo, wide and on white, so a chip keeps the name readable and
+uses the logo as the mark. A d-pad press scrolls the list and the platform
 strip in place, never the window under them. When it has to scroll, it scrolls one centred
 column instead of stretching rows from edge to edge. When the five sections do not fit — a long platform list, a
 window narrower than 1536, a short screen — the two columns fold into one so that order is also the

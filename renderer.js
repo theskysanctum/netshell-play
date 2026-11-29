@@ -11,6 +11,7 @@
 const api = window.netshellPlay
 
 const platformsEl = document.getElementById('platforms')
+const indexEl = document.getElementById('game-index')
 const gamesEl = document.getElementById('games')
 const emptyEl = document.getElementById('empty')
 const countEl = document.getElementById('count')
@@ -53,6 +54,14 @@ let gameIndex = 0
 let busy = false
 let managing = false
 
+// The shelf's left rail: 0-9 and A-Z, cut the way a record bin or a channel list is. It is the way
+// into a 500-game platform without holding Down for a minute, and it replaces the initials that used
+// to sit in front of every title.
+const INDEX_KEYS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+let shelfArea = 'games' // 'games' while the d-pad walks titles, 'index' while it walks the rail
+let railIndex = 0
+let bucketFirst = new Map() // first game index under each rail key, for the platform on screen
+
 function platform() {
   return state.platforms[platformIndex] || null
 }
@@ -64,6 +73,13 @@ function game() {
 
 function initialOf(title) {
   return (String(title || '').trim().charAt(0) || '?').toUpperCase()
+}
+
+/** The rail key a title files under: its first digit or letter. A title that opens with a symbol —
+ *  a "[BIOS]" file — has no bin of its own, and is reached by walking the list to the top. */
+function bucketOf(title) {
+  const first = String(title || '').trim().charAt(0).toUpperCase()
+  return /[0-9A-Z]/.test(first) ? first : ''
 }
 
 /**
@@ -118,6 +134,13 @@ function renderPlatforms() {
     chip.setAttribute('role', 'tab')
     chip.setAttribute('aria-selected', String(index === platformIndex))
     chip.classList.toggle('active', index === platformIndex)
+    // RGSX's own platform picture, when it has downloaded one for this folder.
+    if (entry.art) {
+      const image = document.createElement('img')
+      image.alt = ''
+      image.src = entry.art
+      chip.append(image)
+    }
     chip.append(document.createTextNode(entry.name))
     const n = document.createElement('span')
     n.className = 'n'
@@ -135,6 +158,11 @@ function renderGames() {
   gamesEl.textContent = ''
   const current = platform()
   const games = current ? current.games : []
+  bucketFirst = new Map()
+  games.forEach((entry, index) => {
+    const bucket = bucketOf(entry.title)
+    if (bucket && !bucketFirst.has(bucket)) bucketFirst.set(bucket, index)
+  })
   games.forEach((entry, index) => {
     const row = document.createElement('button')
     row.type = 'button'
@@ -142,17 +170,6 @@ function renderGames() {
     row.setAttribute('role', 'option')
     row.setAttribute('aria-selected', String(index === gameIndex))
     row.classList.toggle('selected', index === gameIndex)
-
-    const thumb = document.createElement('span')
-    thumb.className = 'thumb'
-    if (entry.art) {
-      const image = document.createElement('img')
-      image.alt = ''
-      image.src = entry.art
-      thumb.append(image)
-    } else {
-      thumb.textContent = initialOf(entry.title)
-    }
 
     const title = document.createElement('span')
     title.className = 'title'
@@ -162,7 +179,7 @@ function renderGames() {
     ext.className = 'ext'
     ext.textContent = extensionOf(entry.file)
 
-    row.append(thumb, title, ext)
+    row.append(title, ext)
     row.addEventListener('click', () => {
       selectGame(index)
       launchSelected()
@@ -171,6 +188,44 @@ function renderGames() {
   })
   keepVisible(gamesEl, gamesEl.children[gameIndex], 'y')
   emptyEl.hidden = games.length > 0
+  renderIndex()
+}
+
+/** The rail, redrawn with what the platform on screen actually has. */
+function renderIndex() {
+  const selected = game()
+  const activeKey = selected ? bucketOf(selected.title) : ''
+  indexEl.textContent = ''
+  INDEX_KEYS.forEach((key, position) => {
+    const available = bucketFirst.has(key)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'index-key'
+    button.textContent = key
+    button.disabled = !available
+    button.classList.toggle('active', key === activeKey)
+    button.classList.toggle('focused', shelfArea === 'index' && position === railIndex)
+    button.setAttribute('aria-label', available ? `Jump to titles under ${key}` : `Nothing under ${key}`)
+    button.addEventListener('click', () => jumpToBucket(key))
+    indexEl.append(button)
+  })
+  indexEl.hidden = bucketFirst.size === 0
+}
+
+/** The next rail key that has titles, so the rail never stops on an empty bin. */
+function stepRail(step) {
+  for (let count = 0; count < INDEX_KEYS.length; count += 1) {
+    railIndex = (railIndex + step + INDEX_KEYS.length) % INDEX_KEYS.length
+    if (bucketFirst.has(INDEX_KEYS[railIndex])) return
+  }
+}
+
+/** Jumps the list to the first title under a rail key and hands the d-pad back to the titles. */
+function jumpToBucket(key) {
+  const first = bucketFirst.get(key)
+  if (first === undefined) return
+  shelfArea = 'games'
+  selectGame(first)
 }
 
 function renderHero() {
@@ -215,6 +270,7 @@ function selectPlatform(index) {
   if (!state.platforms.length) return
   platformIndex = Math.max(0, Math.min(state.platforms.length - 1, index))
   gameIndex = 0
+  shelfArea = 'games'
   setStatus('')
   render()
 }
@@ -231,9 +287,26 @@ function selectGame(index) {
 function move(direction) {
   const current = platform()
   if (!current) return
-  if (direction === 'left') selectPlatform(platformIndex - 1)
-  else if (direction === 'right') selectPlatform(platformIndex + 1)
-  else if (direction === 'up') selectGame(gameIndex - 1)
+  // The rail is the column to the left of the titles: Left walks into it and Right walks back out,
+  // so platforms moved to L1/R1 and the letters took the axis they were laid out on.
+  if (shelfArea === 'index') {
+    if (direction === 'up') stepRail(-1)
+    else if (direction === 'down') stepRail(1)
+    else if (direction === 'right') shelfArea = 'games'
+    else return
+    renderIndex()
+    return
+  }
+  if (direction === 'left') {
+    const here = INDEX_KEYS.indexOf(bucketOf((game() || {}).title))
+    railIndex = here >= 0 ? here : railIndex
+    shelfArea = 'index'
+    if (!bucketFirst.has(INDEX_KEYS[railIndex])) stepRail(1)
+    renderIndex()
+    return
+  }
+  if (direction === 'right') return
+  if (direction === 'up') selectGame(gameIndex - 1)
   else if (direction === 'down') selectGame(gameIndex + 1)
 }
 
@@ -266,6 +339,12 @@ async function launchSelected() {
 function back() {
   if (managing) {
     closeManage()
+    return
+  }
+  // B in the rail leaves the rail rather than the program: the rail is a step inside the shelf.
+  if (shelfArea === 'index') {
+    shelfArea = 'games'
+    renderIndex()
     return
   }
   if (api && typeof api.close === 'function') api.close()
@@ -457,6 +536,7 @@ window.addEventListener('resize', () => {
 
 function applyState(next) {
   if (next) state = next
+  shelfArea = 'games'
   platformIndex = Math.min(platformIndex, Math.max(0, state.platforms.length - 1))
   const current = platform()
   gameIndex = current ? Math.min(gameIndex, Math.max(0, current.games.length - 1)) : 0
@@ -718,12 +798,16 @@ document.addEventListener('keydown', (event) => {
     else return
     event.preventDefault()
     return
-  } else if (key === 'ArrowLeft') move('left')
+  } else if (key === 'PageUp') selectPlatform(platformIndex - 1)
+  else if (key === 'PageDown') selectPlatform(platformIndex + 1)
+  else if (key === 'ArrowLeft') move('left')
   else if (key === 'ArrowRight') move('right')
   else if (key === 'ArrowUp') move('up')
   else if (key === 'ArrowDown') move('down')
-  else if (key === 'Enter' || key === ' ') launchSelected()
-  else return
+  else if (key === 'Enter' || key === ' ') {
+    if (shelfArea === 'index') jumpToBucket(INDEX_KEYS[railIndex])
+    else launchSelected()
+  } else return
   event.preventDefault()
 })
 
@@ -752,8 +836,13 @@ if (api && typeof api.onInput === 'function') {
       else if (event.type === 'confirm') activateManageFocus()
       return
     }
-    if (event.type === 'nav') move(event.direction)
-    else if (event.type === 'confirm') launchSelected()
+    // Shoulders change platform, the d-pad walks titles and the letter rail.
+    if (event.type === 'shoulder') selectPlatform(platformIndex + (event.direction === 'left' ? -1 : 1))
+    else if (event.type === 'nav') move(event.direction)
+    else if (event.type === 'confirm') {
+      if (shelfArea === 'index') jumpToBucket(INDEX_KEYS[railIndex])
+      else launchSelected()
+    }
   })
 }
 

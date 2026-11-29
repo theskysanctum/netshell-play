@@ -49,6 +49,8 @@ const BUTTON = {
   BACK: 4,
   GUIDE: 5,
   START: 6,
+  LEFT_SHOULDER: 9,
+  RIGHT_SHOULDER: 10,
   DPAD_UP: 11,
   DPAD_DOWN: 12,
   DPAD_LEFT: 13,
@@ -72,7 +74,7 @@ let pad = null
 let timer = null
 let closed = false // SDL was shut down, so load() must not hand out a dead table
 let held = { direction: '', since: 0, last: 0 }
-let pressed = { confirm: false, back: false, menu: false }
+let pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
 let reported = '' // the pad name the page was last told about, so the footer does not wait 5 s
 
 //
@@ -257,6 +259,9 @@ function fromButtons(buttons, axes) {
     confirm: Boolean(buttons[BUTTON.A]),
     back: Boolean(buttons[BUTTON.B]) || Boolean(buttons[BUTTON.BACK]),
     menu: Boolean(buttons[BUTTON.START]),
+    // L1/R1: the platform axis, which used to be left and right on the d-pad.
+    previous: Boolean(buttons[BUTTON.LEFT_SHOULDER]),
+    next: Boolean(buttons[BUTTON.RIGHT_SHOULDER]),
   }
 }
 
@@ -298,7 +303,7 @@ function tick(handler) {
   }
   if (!current) {
     held = { direction: '', since: 0, last: 0 }
-    pressed = { confirm: false, back: false, menu: false }
+    pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
     return
   }
   const direction = current.direction
@@ -314,7 +319,15 @@ function tick(handler) {
   if (current.confirm && !pressed.confirm) handler({ type: 'confirm' })
   if (current.back && !pressed.back) handler({ type: 'back' })
   if (current.menu && !pressed.menu) handler({ type: 'menu' })
-  pressed = { confirm: current.confirm, back: current.back, menu: current.menu }
+  if (current.previous && !pressed.previous) handler({ type: 'shoulder', direction: 'left' })
+  if (current.next && !pressed.next) handler({ type: 'shoulder', direction: 'right' })
+  pressed = {
+    confirm: current.confirm,
+    back: current.back,
+    menu: current.menu,
+    previous: current.previous,
+    next: current.next,
+  }
 }
 
 /**
@@ -324,6 +337,7 @@ function tick(handler) {
  *   confirm A
  *   back    B or Back
  *   menu    Start
+ *   shoulder  L1 (left) or R1 (right): the platform axis
  */
 function start(onEvent) {
   const handler = typeof onEvent === 'function' ? onEvent : () => {}
@@ -342,7 +356,7 @@ function stop() {
   }
   closeFeed()
   held = { direction: '', since: 0, last: 0 }
-  pressed = { confirm: false, back: false, menu: false }
+  pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
   reported = ''
   shutdown()
 }
@@ -358,6 +372,8 @@ function read() {
     confirm: current.confirm,
     back: current.back,
     menu: current.menu,
+    previous: current.previous,
+    next: current.next,
   }
 }
 
