@@ -82,7 +82,10 @@ walks back out. The platform chips carry the artwork RGSX downloaded for that fo
 `catalog.json` names each platform's `artwork/<id>.png`). Those files are the console's logo, wide and
 on white, so a chip is the white mark itself at 30px and drops the name it would otherwise repeat;
 the name stays as the tab's label and tooltip, and as the chip's text where a platform has no
-artwork. Those marks are greyscale rather than flat white, so a logo keeps its own shading. The
+artwork. Those marks are greyscale rather than flat white, so a logo keeps its own shading: each file's page
+colour is keyed out of the alpha channel and every pixel is painted as its inverted luminance, which
+also crops the mark to what it actually draws (V.Smile's file is a 4:3 page with the logo in its
+middle third, and drawn whole it was a white box with a smudge in it). The
 chrome's marks are Batocera's too — the wordmark's controller, Manage's gear and Play's controller
 come from the default theme's icon set (`assets/batocera/`, with its source noted there), not from a
 web icon font. A d-pad press scrolls the list and the platform

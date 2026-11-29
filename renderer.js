@@ -113,6 +113,106 @@ function keepVisible(container, element, axis, centre = false) {
   }
 }
 
+const markCache = new Map()
+const marksReady = new Map()
+
+/**
+ * RGSX's platform art is a picture, not a cut-out mark: V.Smile's file is a 320×240 page of light blue
+ * with the logo in its middle third, Atari's a 1921×418 banner with a margin either side. Drawn whole,
+ * the mark shrinks to the size of the page it was cut from — V.Smile became a smudge in a white box.
+ *
+ * So each file is turned into a mark once, in the page: pixels that match the page's own colour become
+ * transparent, what is left is trimmed to its box, and each pixel is painted as its inverted luminance
+ * (a black logo turns white) so a mark reads on the dark pill whatever colours it was drawn in. The
+ * lights of a curved edge keep a share of their alpha rather than being thresholded into a staircase.
+ */
+function markArtwork(url) {
+  if (markCache.has(url)) return markCache.get(url)
+  const promise = new Promise((resolve) => {
+    const image = new Image()
+    image.onerror = () => resolve(null)
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        context.drawImage(image, 0, 0)
+        const source = context.getImageData(0, 0, canvas.width, canvas.height)
+        const { data, width, height } = source
+        const at = (x, y) => (y * width + x) * 4
+        const corner = (x, y) => {
+          const index = at(x, y)
+          return [data[index], data[index + 1], data[index + 2], data[index + 3]]
+        }
+        // The page's own colour, voted by the corners so a mark that bleeds off one edge still leaves
+        // three corners agreeing on the background.
+        const corners = [corner(0, 0), corner(width - 1, 0), corner(0, height - 1), corner(width - 1, height - 1)]
+        const cutOut = corners.every((sample) => sample[3] < 8)
+        const background = corners
+          .map((sample) => ({
+            sample,
+            count: corners.filter(
+              (other) =>
+                Math.abs(other[0] - sample[0]) + Math.abs(other[1] - sample[1]) + Math.abs(other[2] - sample[2]) < 24,
+            ).length,
+          }))
+          .sort((a, b) => b.count - a.count)[0].sample
+        const gap = 22
+        let minX = width
+        let minY = height
+        let maxX = -1
+        let maxY = -1
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const index = at(x, y)
+            const distance = cutOut
+              ? 255
+              : Math.max(
+                  Math.abs(data[index] - background[0]),
+                  Math.abs(data[index + 1] - background[1]),
+                  Math.abs(data[index + 2] - background[2]),
+                )
+            let alpha = data[index + 3]
+            if (!cutOut) {
+              if (distance <= gap) alpha = 0
+              else if (distance <= gap * 2) alpha = Math.round((alpha * (distance - gap)) / gap)
+            }
+            if (alpha <= 8) {
+              data[index + 3] = 0
+              continue
+            }
+            const shade = Math.round(255 - (0.299 * data[index] + 0.587 * data[index + 1] + 0.114 * data[index + 2]))
+            data[index] = shade
+            data[index + 1] = shade
+            data[index + 2] = shade
+            data[index + 3] = alpha
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
+          }
+        }
+        if (maxX <= minX || maxY <= minY) {
+          resolve(null)
+          return
+        }
+        const cropped = document.createElement('canvas')
+        cropped.width = maxX - minX + 3
+        cropped.height = maxY - minY + 3
+        cropped.getContext('2d').putImageData(source, 1 - minX, 1 - minY)
+        resolve(cropped.toDataURL('image/png'))
+      } catch {
+        // A picture that cannot be read is still a picture: the file itself stands.
+        resolve(null)
+      }
+    }
+    image.src = url
+  })
+  markCache.set(url, promise)
+  return promise
+}
+
 function extensionOf(name) {
   const match = /\.([a-z0-9]+)$/i.exec(String(name || ''))
   return match ? match[1] : ''
@@ -142,8 +242,22 @@ function renderPlatforms() {
     if (entry.art) {
       const image = document.createElement('img')
       image.alt = ''
-      image.src = entry.art
+      // A prepared mark is used directly: swapping it in after the chip has been measured would widen
+      // the chip under the strip's scroll position on every platform change.
+      image.src = marksReady.get(entry.art) || entry.art
       chip.append(image)
+      // Nothing prepared yet: the file shows first, then its mark replaces it a frame later, and the
+      // strip re-centres if this was the platform on screen — the mark is wider than the page it was
+      // cut from, so the chip it belongs to just moved.
+      if (!marksReady.has(entry.art)) {
+        markArtwork(entry.art).then((mark) => {
+          if (!mark) return
+          marksReady.set(entry.art, mark)
+          if (!image.isConnected) return
+          image.src = mark
+          if (index === platformIndex) keepVisible(platformsEl, chip, 'x', true)
+        })
+      }
     } else {
       chip.append(document.createTextNode(entry.name))
     }

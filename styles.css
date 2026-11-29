@@ -122,8 +122,9 @@ body::before {
   min-width: 0;
   gap: 10px;
   overflow-x: auto;
-  /* Room for the focus ring on the first and last chip, which an edge-to-edge strip clips. */
-  padding: 6px;
+  /* Room for the focus ring on the first and last chip, which an edge-to-edge strip clips — and on the
+     right, room for the strip to scroll its last chip clear of the fade that says "more this way". */
+  padding: 6px 72px 6px 6px;
   scroll-padding: 10px;
   scrollbar-width: none;
   /* A chip cut in half at the edge reads as a broken layout rather than as "more this way". */
@@ -153,18 +154,16 @@ body::before {
 /* RGSX's platform artwork is the console's brand mark — a wide logo on white, 1900×400 or so — not a
    square icon. On a dark pill the only way it reads is as a white mark, which is what the brightness
    filter makes of it; the name it replaces would have said the same thing twice. */
+/* The marks are prepared in the page, not by CSS: each file's page colour is keyed out and every pixel
+   painted as its inverted luminance, so the mark is grey, keeps its own shading, and needs no blend
+   mode to hide a white background it no longer has. */
 .platform img {
   width: auto;
-  max-width: 132px;
-  height: 30px;
+  max-width: 140px;
+  height: 34px;
   flex: none;
   object-fit: contain;
-  /* Greyscale rather than solid white: the logo keeps its own shading. Inverting turns the white page
-     these PNGs were cut from black, and screen blending drops black against the pill, so no alpha
-     channel is needed to keep the mark from sitting in a white box. */
-  filter: grayscale(1) invert(1);
-  mix-blend-mode: screen;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .platform.active img {
