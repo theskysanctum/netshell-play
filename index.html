@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'"
+    />
+    <title>NetShell Play</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="mark">
+        <span class="icon" aria-hidden="true">play_circle</span>
+        <span class="wordmark">NetShell <strong>Play</strong></span>
+        <span id="count" class="count"></span>
+      </div>
+      <div id="platforms" class="platforms" role="tablist" aria-label="Platforms"></div>
+    </header>
+
+    <main class="stage">
+      <section class="shelf" aria-label="Games">
+        <div id="games" class="games" role="listbox" aria-label="Games on this platform"></div>
+        <p id="empty" class="empty" hidden>
+          No games in the library yet — point <strong>Settings → Advanced</strong> at your games
+          folder, or let NetShell Store install an emulator for one.
+        </p>
+      </section>
+
+      <aside class="hero" aria-live="polite">
+        <div id="hero-art" class="hero-art" aria-hidden="true"><span id="hero-initial"></span></div>
+        <div class="hero-text">
+          <p id="hero-platform" class="hero-platform"></p>
+          <h1 id="hero-title" class="hero-title"></h1>
+          <p id="hero-file" class="hero-file"></p>
+          <p id="hero-emulator" class="hero-emulator"></p>
+          <button id="play" class="play" type="button">
+            <span class="icon" aria-hidden="true">play_arrow</span>
+            <span id="play-label">Play</span>
+          </button>
+          <p id="status" class="status" role="status"></p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="hints">
+      <span><kbd>←</kbd><kbd>→</kbd> Platform</span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> Game</span>
+      <span><kbd>Enter</kbd> / <span class="icon" aria-hidden="true">gamepad</span> A Play</span>
+      <span><kbd>Esc</kbd> / <span class="icon" aria-hidden="true">gamepad</span> B Back to NetShell</span>
+      <span id="pad" class="pad"></span>
+    </footer>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

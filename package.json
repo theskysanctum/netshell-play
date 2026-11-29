@@ -1,0 +1,15 @@
+{
+  "name": "netshell-play",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NetShell Play: a fullscreen frontend for the emulated library, driven by SDL3 pads",
+  "main": "main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  }
+}
