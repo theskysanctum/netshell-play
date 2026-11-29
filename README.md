@@ -39,15 +39,20 @@ npm run smoke                                    # hidden window, reports what r
 | Play | A | `Enter` or `Space` |
 | Back to NetShell | B or Back | `Esc` |
 
-The pad is read through SDL3 (`vendor/SDL3.dll` plus the controller database), the same bindings
-NetShell's own controller bridge uses, polled in the main process: a held direction repeats after
-400 ms and then every 120 ms.
+The pad comes from NetShell, which is the process that actually holds it: SDL3 there keeps the
+controller open, and HidHide can hide it from every other program, so a second process lists no pads
+at all. NetShell publishes the samples it reads on a loopback socket and this program navigates from
+those — fixed 33 ms samples, a held direction repeating after 400 ms and then every 120 ms, and
+A/B/Back/Start taken as edges so holding a button presses it once. The port and token are read from
+`%APPDATA%\netshell\pad-feed.json`, which the launcher writes while it runs. SDL3 (`vendor/SDL3.dll`
+plus the controller database) is kept as the fallback for a frontend started with no NetShell running
+beside it.
 
 ## Layout
 
 ```
 main.js       library scan, launch, pad polling, the fullscreen window, --smoke
-pad.js        SDL3: open the first pad, direction with repeat, edge-detected A/B/Back/Start
+pad.js        the launcher's pad feed, with SDL3 as the fallback: direction with repeat, edge-detected A/B/Back/Start
 preload.js    the four channels the page may call
 renderer.js   the selection, and the ribbon, shelf, hero and hints drawn from it
 paths.js      the family's shared folders, read the way every other program reads them

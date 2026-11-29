@@ -1,21 +1,31 @@
 'use strict'
 
-// SDL3, the same bindings NetShell's own pointer and controller bridge use, read here for one job:
-// turning a pad into a few navigation events so the frontend never needs a keyboard or a mouse.
+// Navigation from the controller NetShell is already holding.
 //
-// The three lessons from the launcher's gamepad bridge apply here too: SDL has to be given the
-// controller database for non-Xbox pads, its device list goes stale when a pad comes back from
-// hiding, and a pad plugged in after start-up is not always listed. So no pad means the list is
-// re-read, and the pad is opened once and kept open while it answers.
+// This program cannot read the pad itself: NetShell's SDL3 keeps it open and HidHide can hide it
+// from every other process, so SDL_GetGamepads comes back empty in here even while the launcher is
+// reading the very same pad. So the launcher publishes the samples it reads (electron/pad-feed.js)
+// on a loopback socket, and this file turns them into the few navigation events the frontend needs.
+// SDL3 stays as the fallback for a frontend started on its own, with no NetShell to share with,
+// which is the case its controller database and mapping file are vendored for.
 
+const fs = require('node:fs')
+const net = require('node:net')
 const path = require('node:path')
 const koffi = require('koffi')
+
+const FEED_TICK_MS = 33 // follows the launcher's own feed rate
+const FEED_STALE_MS = 500 // three missed feeds and the feed is treated as gone
+const FEED_RETRY_MS = 2000
+// Where the launcher publishes its port and token; the environment variable exists so a harness can
+// stand a fake feed up without a launcher running.
+const FEED_FILE = process.env.NETSHELL_PAD_FEED || ''
 
 const VENDOR = path.join(__dirname, 'vendor')
 const DB = path.join(VENDOR, 'GameControllerDB', 'gamecontrollerdb.txt')
 const SDL_INIT_GAMEPAD = 0x2000
 
-// SDL3's gamepad button order.
+// SDL3's gamepad button order, which the launcher's samples use as well.
 const BUTTON = {
   A: 0,
   B: 1,
@@ -32,15 +42,129 @@ const BUTTON = {
 const AXIS_X = 0
 const AXIS_Y = 1
 const DEADZONE = 0.55
-const POLL_MS = 60
 const FIRST_REPEAT_MS = 400
 const REPEAT_MS = 120
+
+let feed = null // the open pipe
+let feedRetry = null
+let feedBuffer = ''
+let feedSample = null
+let feedAt = 0
+let stopped = true
 
 let api = null
 let pad = null
 let timer = null
 let closed = false // SDL was shut down, so load() must not hand out a dead table
 let held = { direction: '', since: 0, last: 0 }
+let pressed = { confirm: false, back: false, menu: false }
+let reported = '' // the pad name the page was last told about, so the footer does not wait 5 s
+
+//
+// The launcher's feed
+//
+
+function fresh(now = Date.now()) {
+  return Boolean(feedSample) && now - feedAt < FEED_STALE_MS
+}
+
+function onLine(text) {
+  const trimmed = text.trim()
+  if (!trimmed) return
+  try {
+    feedSample = JSON.parse(trimmed)
+    feedAt = Date.now()
+  } catch {
+    // a partial or garbled line is dropped; the next one carries a whole sample
+  }
+}
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // EPERM means the process is there but not ours to signal, which still counts as running.
+    return Boolean(error && error.code === 'EPERM')
+  }
+}
+
+function feedFile() {
+  if (FEED_FILE) return FEED_FILE
+  // The same app data folder every program in the family reads its shared files from.
+  const { app } = require('electron')
+  return path.join(app.getPath('appData'), 'netshell', 'pad-feed.json')
+}
+
+function retrySoon() {
+  if (stopped || feedRetry) return
+  feedRetry = setTimeout(again, FEED_RETRY_MS)
+}
+
+function connect() {
+  if (stopped || feed) return
+  let published = null
+  try {
+    published = JSON.parse(fs.readFileSync(feedFile(), 'utf8'))
+  } catch {
+    // NetShell is not running, or has not published its feed yet.
+  }
+  const port = Number(published && published.port)
+  const token = String((published && published.token) || '')
+  const owner = Number(published && published.pid)
+  // A launcher that was killed rather than quit leaves its file behind; the port in it is nobody's
+  // now, so wait for the next launcher to publish instead of knocking on a stranger's door.
+  if (!port || !token || (owner && !alive(owner))) {
+    retrySoon()
+    return
+  }
+  feedBuffer = ''
+  const socket = net.connect(port, '127.0.0.1')
+  feed = socket
+  socket.setEncoding('utf8')
+  socket.setNoDelay(true)
+  socket.on('connect', () => socket.write(`${token}\n`))
+  socket.on('data', (chunk) => {
+    feedBuffer += chunk
+    const lines = feedBuffer.split('\n')
+    feedBuffer = lines.pop() || ''
+    for (const text of lines) onLine(text)
+  })
+  socket.on('error', () => {}) // no launcher running yet, or it quit: retried below
+  socket.on('close', () => {
+    if (feed === socket) feed = null
+    feedSample = null
+    feedAt = 0
+    retrySoon()
+  })
+}
+
+function again() {
+  feedRetry = null
+  connect()
+}
+
+function closeFeed() {
+  if (feedRetry) {
+    clearTimeout(feedRetry)
+    feedRetry = null
+  }
+  const socket = feed
+  feed = null
+  feedSample = null
+  feedAt = 0
+  if (socket) {
+    try {
+      socket.destroy()
+    } catch {
+      // already closed
+    }
+  }
+}
+
+//
+// The fallback reader, for a frontend running without NetShell
+//
 
 function load() {
   if (api) return api
@@ -99,30 +223,86 @@ function findPad(n = load()) {
   return pad
 }
 
-function directionOf(n, current) {
-  try {
-    const x = n.axis(current, AXIS_X) / 32767
-    const y = n.axis(current, AXIS_Y) / 32767
-    if (n.button(current, BUTTON.DPAD_LEFT) || x < -DEADZONE) return 'left'
-    if (n.button(current, BUTTON.DPAD_RIGHT) || x > DEADZONE) return 'right'
-    if (n.button(current, BUTTON.DPAD_UP) || y < -DEADZONE) return 'up'
-    if (n.button(current, BUTTON.DPAD_DOWN) || y > DEADZONE) return 'down'
-  } catch {
-    // the pad went away mid-poll: it will be re-opened
+//
+// Both sources answer the same question: which way is pushed, which buttons are down
+//
+
+function fromButtons(buttons, axes) {
+  const x = (axes[AXIS_X] || 0) / 32767
+  const y = (axes[AXIS_Y] || 0) / 32767
+  let direction = ''
+  if (buttons[BUTTON.DPAD_LEFT] || x < -DEADZONE) direction = 'left'
+  else if (buttons[BUTTON.DPAD_RIGHT] || x > DEADZONE) direction = 'right'
+  else if (buttons[BUTTON.DPAD_UP] || y < -DEADZONE) direction = 'up'
+  else if (buttons[BUTTON.DPAD_DOWN] || y > DEADZONE) direction = 'down'
+  return {
+    direction,
+    confirm: Boolean(buttons[BUTTON.A]),
+    back: Boolean(buttons[BUTTON.B]) || Boolean(buttons[BUTTON.BACK]),
+    menu: Boolean(buttons[BUTTON.START]),
   }
-  return ''
 }
 
-function edge(n, current, button) {
+function readFallback() {
+  const n = load()
+  const current = findPad(n)
+  if (!n || !current) return null
   try {
-    return Boolean(n.button(current, button))
+    const buttons = []
+    for (const index of Object.values(BUTTON)) buttons[index] = n.button(current, index)
+    const axes = [n.axis(current, AXIS_X), n.axis(current, AXIS_Y)]
+    return { name: String(n.name(current) || 'Controller'), source: 'sdl', ...fromButtons(buttons, axes) }
   } catch {
-    return false
+    return null
   }
+}
+
+/** The pad as it stands this tick, or null when neither source has one. */
+function input() {
+  if (fresh()) {
+    if (!feedSample.connected) return null
+    return {
+      name: feedSample.name || 'Controller',
+      source: 'launcher',
+      ...fromButtons(feedSample.buttons || [], feedSample.axes || []),
+    }
+  }
+  // The feed is not answering: either NetShell is not running or it quit, so try the pad directly.
+  return readFallback()
+}
+
+function tick(handler) {
+  const now = Date.now()
+  const current = input()
+  // The footer follows the pad as it comes and goes, rather than on the page's own slow poll.
+  if ((current ? current.name : '') !== reported) {
+    reported = current ? current.name : ''
+    handler({ type: 'pad', name: reported })
+  }
+  if (!current) {
+    held = { direction: '', since: 0, last: 0 }
+    pressed = { confirm: false, back: false, menu: false }
+    return
+  }
+  const direction = current.direction
+  if (direction !== held.direction) {
+    held = { direction, since: now, last: now }
+    if (direction) handler({ type: 'nav', direction })
+  } else if (direction && now - held.since >= FIRST_REPEAT_MS && now - held.last >= REPEAT_MS) {
+    held.last = now
+    handler({ type: 'nav', direction })
+  }
+  // Edges, not levels: a sample arrives every 33 ms and holding A must not launch a game 30 times
+  // a second.
+  if (current.confirm && !pressed.confirm) handler({ type: 'confirm' })
+  if (current.back && !pressed.back) handler({ type: 'back' })
+  if (current.menu && !pressed.menu) handler({ type: 'menu' })
+  pressed = { confirm: current.confirm, back: current.back, menu: current.menu }
 }
 
 /**
- * Calls onEvent({ type, direction }) while a pad is attached:
+ * Calls onEvent({ type, direction }) while a pad is reachable:
+ *   pad     which pad appeared or went away, as { type: 'pad', name }
  *   nav     a direction was pushed, then repeated while held
  *   confirm A
  *   back    B or Back
@@ -131,53 +311,36 @@ function edge(n, current, button) {
 function start(onEvent) {
   const handler = typeof onEvent === 'function' ? onEvent : () => {}
   if (timer) return { running: true }
-  const tick = () => {
-    const n = findPad()
-    if (!n) {
-      held = { direction: '', since: 0, last: 0 }
-      return
-    }
-    const current = pad
-    const direction = directionOf(n, current)
-    const now = Date.now()
-    if (direction !== held.direction) {
-      held = { direction, since: now, last: now }
-      if (direction) handler({ type: 'nav', direction })
-    } else if (direction && now - held.since >= FIRST_REPEAT_MS && now - held.last >= REPEAT_MS) {
-      held.last = now
-      handler({ type: 'nav', direction })
-    }
-    if (edge(n, current, BUTTON.A)) handler({ type: 'confirm' })
-    if (edge(n, current, BUTTON.B) || edge(n, current, BUTTON.BACK)) handler({ type: 'back' })
-    if (edge(n, current, BUTTON.START)) handler({ type: 'menu' })
-  }
-  timer = setInterval(tick, POLL_MS)
+  stopped = false
+  connect()
+  timer = setInterval(() => tick(handler), FEED_TICK_MS)
   return { running: true }
 }
 
 function stop() {
+  stopped = true
   if (timer) {
     clearInterval(timer)
     timer = null
   }
+  closeFeed()
   held = { direction: '', since: 0, last: 0 }
+  pressed = { confirm: false, back: false, menu: false }
+  reported = ''
   shutdown()
 }
 
 /** What a pad reports right now, for the smoke run: null when there is none. */
 function read() {
-  const n = findPad()
-  if (!n) return null
-  const current = pad
-  try {
-    return {
-      name: String(n.name(current) || 'Controller'),
-      x: n.axis(current, AXIS_X),
-      y: n.axis(current, AXIS_Y),
-      buttons: [BUTTON.A, BUTTON.B, BUTTON.X, BUTTON.Y].filter((button) => n.button(current, button)),
-    }
-  } catch {
-    return null
+  const current = input()
+  if (!current) return null
+  return {
+    name: current.name,
+    source: current.source,
+    direction: current.direction,
+    confirm: current.confirm,
+    back: current.back,
+    menu: current.menu,
   }
 }
 

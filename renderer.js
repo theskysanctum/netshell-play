@@ -232,6 +232,7 @@ if (api && typeof api.onInput === 'function') {
     if (event.type === 'nav') move(event.direction)
     else if (event.type === 'confirm') launchSelected()
     else if (event.type === 'back') back()
+    else if (event.type === 'pad') padEl.textContent = event.name ? `Pad: ${event.name}` : 'Pad: none detected — keyboard still works'
   })
 }
 

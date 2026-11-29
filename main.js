@@ -226,6 +226,7 @@ function runSmoke() {
     try {
       rendered = await window.webContents.executeJavaScript(
         `({
+          padLabel: document.getElementById('pad').textContent,
           platforms: [...document.querySelectorAll('.platform')].map((chip) => chip.textContent.trim()),
           games: document.querySelectorAll('.game').length,
           selected: document.querySelector('.game.selected .title')?.textContent || '',
@@ -260,12 +261,14 @@ function runSmoke() {
 }
 
 app.whenReady().then(() => {
+  // Started in both modes: the feed is what navigation reads, so the smoke check has to exercise
+  // the same path a visible window does.
+  pad.start(forward)
   if (SMOKE) {
     runSmoke()
     return
   }
   createWindow()
-  pad.start(forward)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
