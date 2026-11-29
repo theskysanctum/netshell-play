@@ -66,6 +66,37 @@ function initialOf(title) {
   return (String(title || '').trim().charAt(0) || '?').toUpperCase()
 }
 
+/**
+ * Scrolls one container to show one of its children, and only that container.
+ *
+ * scrollIntoView also scrolls every ancestor it can — the window included — which is what made the
+ * shelf jump on each d-pad press, and let the page drift sideways when a chip was wider than its
+ * strip.
+ */
+function keepVisible(container, element, axis, centre = false) {
+  if (!container || !element) return
+  const box = element.getBoundingClientRect()
+  if (axis === 'x') {
+    const left = box.left - container.getBoundingClientRect().left
+    if (centre) {
+      container.scrollLeft += left - (container.clientWidth - box.width) / 2
+      return
+    }
+    const margin = 12
+    if (left < margin) container.scrollLeft += left - margin
+    else if (left + box.width > container.clientWidth - margin) {
+      container.scrollLeft += left + box.width - (container.clientWidth - margin)
+    }
+  } else {
+    const top = box.top - container.getBoundingClientRect().top
+    const margin = 12
+    if (top < margin) container.scrollTop += top - margin
+    else if (top + box.height > container.clientHeight - margin) {
+      container.scrollTop += top + box.height - (container.clientHeight - margin)
+    }
+  }
+}
+
 function extensionOf(name) {
   const match = /\.([a-z0-9]+)$/i.exec(String(name || ''))
   return match ? match[1] : ''
@@ -97,8 +128,7 @@ function renderPlatforms() {
     })
     platformsEl.append(chip)
   })
-  const active = platformsEl.children[platformIndex]
-  if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' })
+  keepVisible(platformsEl, platformsEl.children[platformIndex], 'x', true)
 }
 
 function renderGames() {
@@ -139,8 +169,7 @@ function renderGames() {
     })
     gamesEl.append(row)
   })
-  const active = gamesEl.children[gameIndex]
-  if (active) active.scrollIntoView({ block: 'nearest' })
+  keepVisible(gamesEl, gamesEl.children[gameIndex], 'y')
   emptyEl.hidden = games.length > 0
 }
 

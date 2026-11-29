@@ -60,7 +60,7 @@ Manage is the whole subsystem in five sections:
 
 | Section | What it does |
 | --- | --- |
-| Folders | the games folder and the BIOS folder, and **Create platform folders** — one `<slug>` folder per platform in the games folder and every drive pool |
+| Folders | the games folder and the BIOS folder, **Create platform folders** — one `<slug>` folder per platform in the games folder and every drive pool — and **Rescan**, third control on the screen rather than something below the last platform row |
 | Platforms | one row per platform with games, showing which emulator it opens in, with **Set emulator…** / **Change…** and **Use default** |
 | Emulators | every emulator the core knows, installed or not, with **Locate…** / **Change…** for one installed somewhere else and **Forget path** to drop a hand-picked location |
 | RetroAchievements | a username and API token, applied to RetroArch, Dolphin and PCSX2; the token is used once and never written to disk |
@@ -74,7 +74,9 @@ The screen is the pad's: focus is the pointer, the d-pad moves it control by con
 sections are read, and the body scrolls to keep the focused control on screen — the pad has no scroll
 gesture, so nothing may depend on one. It is also sized for the sofa rather than the desk: a platform
 name is 21px, a button's label 15–18px, nothing is smaller than 16px, and the dim grey is lifted so
-it reads as quiet rather than disabled at ten feet. When it has to scroll, it scrolls one centred
+it reads as quiet rather than disabled at ten feet. The shelf is sized the same way — 20px game
+titles, 64px thumbnails, 16px chips and hints — and a d-pad press scrolls the list and the platform
+strip in place, never the window under them. When it has to scroll, it scrolls one centred
 column instead of stretching rows from edge to edge. When the five sections do not fit — a long platform list, a
 window narrower than 1536, a short screen — the two columns fold into one so that order is also the
 page order, and a list is walked downwards instead of jumping back to the top of a second column.
