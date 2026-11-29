@@ -25,10 +25,15 @@ disabled for it.
 NetShell's rail starts it on the launcher's own Electron. By hand:
 
 ```sh
-../node_modules/electron/dist/electron.exe .      # from this folder
+../node_modules/electron/dist/electron.exe .      # from this folder, beside a NetShell checkout
+npm install                                      # koffi, and Electron for the two npm scripts below
 npm start                                        # with this folder's own Electron installed
 npm run smoke                                    # hidden window, reports what rendered and what the pad says
 ```
+
+NetShell's rail starts Play without this step, because it lends its own Electron and its own
+modules. A checkout started any other way needs its own `npm install`: the SDL fallback reads the
+pad through koffi, and without it the program will not start.
 
 ## Controls
 
