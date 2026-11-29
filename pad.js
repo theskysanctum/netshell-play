@@ -12,7 +12,22 @@
 const fs = require('node:fs')
 const net = require('node:net')
 const path = require('node:path')
-const koffi = require('koffi')
+
+// koffi belongs to the fallback alone, and it is a native module a fresh checkout may not have yet.
+// Loading it up here would stop the whole program on a missing module, when the launcher's feed is
+// the only source navigation needs; so it is asked for when the fallback is actually used, and a
+// copy that is not there leaves the fallback off instead of the program broken.
+let ffi = null
+function koffi() {
+  if (ffi === null) {
+    try {
+      ffi = require('koffi')
+    } catch {
+      ffi = false
+    }
+  }
+  return ffi || null
+}
 
 const FEED_TICK_MS = 33 // follows the launcher's own feed rate
 const FEED_STALE_MS = 500 // three missed feeds and the feed is treated as gone
@@ -168,7 +183,9 @@ function closeFeed() {
 
 function load() {
   if (api) return api
-  const sdl = koffi.load(path.join(VENDOR, 'SDL3.dll'))
+  const ffi = koffi()
+  if (!ffi) return null
+  const sdl = ffi.load(path.join(VENDOR, 'SDL3.dll'))
   api = {
     init: sdl.func('uint8 SDL_Init(uint32 flags)'),
     quit: sdl.func('void SDL_Quit()'),
@@ -213,7 +230,7 @@ function findPad(n = load()) {
     const count = [0]
     const list = n.list(count)
     if (!list || count[0] === 0) return null
-    const instances = koffi.decode(list, 'int32', Math.min(count[0], 8))
+    const instances = koffi().decode(list, 'int32', Math.min(count[0], 8))
     const first = Array.isArray(instances) ? instances[0] : instances
     if (!first) return null
     pad = n.open(first)
