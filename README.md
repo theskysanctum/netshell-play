@@ -1,13 +1,14 @@
 # NetShell Play
 
 The emulated library, in one program: a fullscreen frontend — one platform ribbon, one shelf of games,
-one hero panel, and a pad in your hand — and the few settings the library needs, on a Manage screen
+one hero panel, and a pad in your hand — and everything the library needs set up, on a Manage screen
 behind it. It starts a game in the emulator that platform is wired to and gets out of the way while it
 runs.
 
-It used to be two programs: Play showed the library and NetShell ROMs owned its folders and emulator
-wiring. ROMs' window is now Play's Manage screen, and its two files moved with it, so a machine that
-was already wired opens its platforms in the same emulators with nothing to set up again.
+It used to be three programs. Play showed the library, NetShell ROMs owned its folders and emulator
+wiring, and NetShell Config created the platform folders, detected emulators, and wired BIOS and
+RetroAchievements. Both windows are Play's Manage screen now, and their files moved with them, so a
+machine that was already set up opens its platforms in the same emulators with nothing to do again.
 
 ## What it is, and is not
 
@@ -19,13 +20,14 @@ already had it:
 | Games, platforms, emulator wiring, launching | `vendor/netshell-core` |
 | The games folder, drive pools and emulators folder | the shell's shared settings in `%APPDATA%\netshell\gaming.json`, changed here or in Settings → Advanced |
 | Which emulator opens a platform | its own registry, `%APPDATA%\NetShell ROMs\emulators.json` |
-| Emulator paths picked by hand | its own `%APPDATA%\NetShell ROMs\roms.json` |
+| Emulator paths picked by hand | `%APPDATA%\NetShell Setup\setup.json` (and `NetShell ROMs\roms.json`, kept for an older wiring) |
+| The BIOS folder and the RetroAchievements username | the same `%APPDATA%\NetShell Setup\setup.json` — never the token |
 | Box art, where it exists | the launcher's metadata cache, `%APPDATA%\netshell\metadata.json` |
 | The accent colour | the shell's `%APPDATA%\netshell\settings.json` |
 
-Both files keep NetShell ROMs' folder on purpose: they are the wiring that program wrote, and the
-merge is not a migration. A platform with no emulator set says so, Play is disabled for it, and Manage
-is where one gets chosen.
+Those files keep the folder names the old programs used on purpose: they are the wiring those
+programs wrote, and the merge is not a migration. A platform with no emulator set says so, Play is
+disabled for it, and Manage is where one gets chosen.
 
 ## Running it
 
@@ -52,10 +54,19 @@ pad through koffi, and without it the program will not start.
 | Manage the library | Start | `M` |
 | Close Manage, or back to NetShell | B or Back | `Esc` |
 
-Manage holds what NetShell ROMs' window held: the games folder, a rescan, and one row per platform
-showing which emulator it opens in, with **Set emulator…** / **Change…** and **Use default** for the
-ones wired by hand. While it is open the shelf does not move — the screen is a place, not an overlay
-you can drive both at once.
+Manage is the whole subsystem in five sections:
+
+| Section | What it does |
+| --- | --- |
+| Folders | the games folder and the BIOS folder, and **Create platform folders** — one `<slug>` folder per platform in the games folder and every drive pool |
+| Platforms | one row per platform with games, showing which emulator it opens in, with **Set emulator…** / **Change…** and **Use default** |
+| Emulators | every emulator the core knows, installed or not, with **Locate…** / **Change…** for one installed somewhere else and **Forget path** to drop a hand-picked location |
+| RetroAchievements | a username and API token, applied to RetroArch, Dolphin and PCSX2; the token is used once and never written to disk |
+| Activity | what the last actions did, one line each |
+
+While it is open the shelf does not move — the screen is a place, not an overlay you can drive both at
+once. Typing in the username and token fields is typing: the navigation keys and `M` are left to the
+field, and `Esc` leaves it rather than closing the screen.
 
 The pad comes from NetShell, which is the process that actually holds it: SDL3 there keeps the
 controller open, and HidHide can hide it from every other program, so a second process lists no pads
@@ -69,8 +80,8 @@ beside it.
 ## Layout
 
 ```
-main.js       library scan, launch, Manage's folder picker and emulator registry, pad polling,
-              the fullscreen window, --smoke
+main.js       library scan, launch, Manage's folders and registry, platform folders, BIOS and
+              RetroAchievements wiring, pad polling, the fullscreen window, --smoke
 pad.js        the launcher's pad feed, with SDL3 as the fallback: direction with repeat, edge-detected A/B/Back/Start
 preload.js    the channels the page may call
 renderer.js   the selection, the ribbon/shelf/hero drawn from it, and the Manage screen

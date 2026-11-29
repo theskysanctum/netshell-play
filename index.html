@@ -63,14 +63,57 @@
         <p id="manage-core" class="manage-core"></p>
       </div>
 
-      <div class="manage-folder">
-        <span class="manage-label">Games folder</span>
-        <code id="manage-root" class="manage-path"></code>
-        <button id="manage-root-pick" class="manage-button" type="button">Choose…</button>
-      </div>
-      <p id="manage-hint" class="manage-hint"></p>
+      <div class="manage-body">
+        <section class="manage-section">
+          <h3>Folders</h3>
+          <div class="manage-folder">
+            <span class="manage-label">Games</span>
+            <code id="manage-root" class="manage-path"></code>
+            <button id="manage-root-pick" class="manage-button" type="button">Choose…</button>
+          </div>
+          <div class="manage-folder">
+            <span class="manage-label">BIOS</span>
+            <code id="manage-bios" class="manage-path"></code>
+            <button id="manage-bios-pick" class="manage-button" type="button">Choose…</button>
+          </div>
+          <div class="manage-actions">
+            <button id="manage-create-folders" class="manage-button" type="button">Create platform folders</button>
+            <span id="manage-folders-hint" class="manage-hint"></span>
+          </div>
+        </section>
 
-      <div id="manage-platforms" class="manage-platforms" role="list"></div>
+        <section class="manage-section">
+          <h3>Platforms</h3>
+          <p id="manage-hint" class="manage-hint"></p>
+          <div id="manage-platforms" class="manage-platforms" role="list"></div>
+        </section>
+
+        <section class="manage-section">
+          <h3>Emulators</h3>
+          <p class="manage-hint">Detected on this machine. Anything installed elsewhere can be pointed at by hand.</p>
+          <div id="manage-emulators" class="manage-emulators" role="list"></div>
+          <div class="manage-actions">
+            <button id="manage-wire" class="manage-button" type="button">Wire BIOS folders</button>
+            <span id="manage-wire-hint" class="manage-hint"></span>
+          </div>
+        </section>
+
+        <section class="manage-section">
+          <h3>RetroAchievements</h3>
+          <p class="manage-hint">Applied to RetroArch, Dolphin and PCSX2. The token is used once and never saved.</p>
+          <form id="manage-achievements" class="manage-form">
+            <input id="manage-ra-user" autocomplete="off" spellcheck="false" placeholder="Username" />
+            <input id="manage-ra-token" type="password" autocomplete="off" placeholder="API token" />
+            <button class="manage-button primary" type="submit">Apply</button>
+          </form>
+          <p id="manage-ra-hint" class="manage-hint">Find the token on retroachievements.org under Settings → Keys.</p>
+        </section>
+
+        <section class="manage-section">
+          <h3>Activity</h3>
+          <ol id="manage-log" class="manage-log"></ol>
+        </section>
+      </div>
 
       <p id="manage-error" class="manage-error" role="status" hidden></p>
 

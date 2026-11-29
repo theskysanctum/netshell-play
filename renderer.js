@@ -27,13 +27,25 @@ const padEl = document.getElementById('pad')
 const manageEl = document.getElementById('manage')
 const manageCoreEl = document.getElementById('manage-core')
 const manageRootEl = document.getElementById('manage-root')
+const manageBiosEl = document.getElementById('manage-bios')
 const manageHintEl = document.getElementById('manage-hint')
 const managePlatformsEl = document.getElementById('manage-platforms')
+const manageEmulatorsEl = document.getElementById('manage-emulators')
 const manageErrorEl = document.getElementById('manage-error')
 const manageOpenButton = document.getElementById('manage-open')
 const manageCloseButton = document.getElementById('manage-close')
 const manageRescanButton = document.getElementById('manage-rescan')
 const manageRootButton = document.getElementById('manage-root-pick')
+const manageBiosButton = document.getElementById('manage-bios-pick')
+const manageCreateFoldersButton = document.getElementById('manage-create-folders')
+const manageFoldersHintEl = document.getElementById('manage-folders-hint')
+const manageWireButton = document.getElementById('manage-wire')
+const manageWireHintEl = document.getElementById('manage-wire-hint')
+const manageAchievementsForm = document.getElementById('manage-achievements')
+const manageRaUserEl = document.getElementById('manage-ra-user')
+const manageRaTokenEl = document.getElementById('manage-ra-token')
+const manageRaHintEl = document.getElementById('manage-ra-hint')
+const manageLogEl = document.getElementById('manage-log')
 
 let state = { platforms: [], totalGames: 0 }
 let platformIndex = 0
@@ -237,6 +249,86 @@ function showManageError(message) {
   manageErrorEl.hidden = !message
 }
 
+function logLine(message, tone) {
+  const item = document.createElement('li')
+  if (tone) item.className = tone
+  const time = document.createElement('span')
+  time.className = 'manage-log-time'
+  time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const text = document.createElement('span')
+  text.textContent = message
+  item.append(time, text)
+  manageLogEl.prepend(item)
+  while (manageLogEl.children.length > 30) manageLogEl.lastElementChild.remove()
+}
+
+function summaryLine(summary) {
+  const parts = [`${summary.files} config file${summary.files === 1 ? '' : 's'} checked`, `${summary.changed} updated`]
+  if (summary.errors.length > 0) parts.push(`${summary.errors.length} failed`)
+  return parts.join(', ')
+}
+
+function manageBadge(text, tone) {
+  const span = document.createElement('span')
+  span.className = `manage-badge${tone ? ` ${tone}` : ''}`
+  span.textContent = text
+  return span
+}
+
+/** One row per emulator the core knows, installed or not, as Config's window listed them. */
+function manageEmulatorRow(known, emulator) {
+  const row = document.createElement('div')
+  row.className = emulator ? 'manage-emulator' : 'manage-emulator missing'
+  row.setAttribute('role', 'listitem')
+
+  const name = document.createElement('span')
+  name.className = 'manage-emulator-name'
+  name.textContent = known.name
+
+  const detail = document.createElement('span')
+  detail.className = 'manage-emulator-path'
+  detail.textContent = emulator ? emulator.exePath : 'Not found'
+  detail.title = detail.textContent
+
+  const badges = document.createElement('span')
+  badges.className = 'manage-emulator-badges'
+  if (emulator) {
+    if (known.bios) badges.append(manageBadge('BIOS', 'on'))
+    if (known.achievements) badges.append(manageBadge('Achievements', 'on'))
+    if (state.overrides && state.overrides[known.id]) badges.append(manageBadge('manual path', 'muted'))
+  }
+
+  const actions = document.createElement('span')
+  actions.className = 'manage-platform-actions'
+
+  const locate = document.createElement('button')
+  locate.type = 'button'
+  locate.className = 'manage-button'
+  locate.textContent = emulator ? 'Change…' : 'Locate…'
+  locate.addEventListener('click', () => pickExe(known.id, locate))
+  actions.append(locate)
+
+  if (state.overrides && state.overrides[known.id]) {
+    const forget = document.createElement('button')
+    forget.type = 'button'
+    forget.className = 'manage-button'
+    forget.textContent = 'Forget path'
+    forget.addEventListener('click', () => forgetExe(known.id, forget))
+    actions.append(forget)
+  }
+
+  row.append(name, detail, badges, actions)
+  return row
+}
+
+function renderEmulators() {
+  const found = new Map((state.emulators || []).map((emulator) => [emulator.id, emulator]))
+  manageEmulatorsEl.textContent = ''
+  for (const known of state.knownEmulators || []) {
+    manageEmulatorsEl.append(manageEmulatorRow(known, found.get(known.id)))
+  }
+}
+
 function managePlatformRow(entry) {
   const row = document.createElement('div')
   row.className = 'manage-platform'
@@ -288,6 +380,10 @@ function renderManage() {
   } emulator${emulators.length === 1 ? '' : 's'} found`
   manageRootEl.textContent = state.settings ? state.settings.romsRoot : ''
   manageRootEl.title = state.settings ? state.settings.romsRoot : ''
+  manageBiosEl.textContent = state.biosRoot || ''
+  manageBiosEl.title = state.biosRoot || ''
+  if (document.activeElement !== manageRaUserEl) manageRaUserEl.value = state.achievementsUsername || ''
+  renderEmulators()
 
   const withGames = state.platforms.length
   manageHintEl.textContent = withGames
@@ -340,6 +436,34 @@ async function unwire(slug, button) {
   }
 }
 
+async function pickExe(id, button) {
+  button.disabled = true
+  showManageError('')
+  try {
+    const next = await api.pickExe(id)
+    applyState(next)
+    const found = (next.emulators || []).find((emulator) => emulator.id === id)
+    if (found) logLine(`${found.name}: ${found.exePath}`, 'good')
+  } catch (error) {
+    showManageError(String((error && error.message) || 'That emulator could not be located.'))
+  } finally {
+    button.disabled = false
+  }
+}
+
+async function forgetExe(id, button) {
+  button.disabled = true
+  showManageError('')
+  try {
+    applyState(await api.clearOverride(id))
+    logLine(`${id}: hand-picked path forgotten.`)
+  } catch (error) {
+    showManageError(String((error && error.message) || 'That path could not be forgotten.'))
+  } finally {
+    button.disabled = false
+  }
+}
+
 function openManage() {
   if (managing) return
   managing = true
@@ -349,6 +473,8 @@ function openManage() {
   setStatus('')
   renderManage()
   manageCloseButton.focus()
+  const found = (state.emulators || []).length
+  if (manageLogEl.children.length === 0) logLine(`${found} emulator${found === 1 ? '' : 's'} detected.`)
 }
 
 function closeManage() {
@@ -374,6 +500,85 @@ manageRootButton.addEventListener('click', async () => {
   }
 })
 
+manageBiosButton.addEventListener('click', async () => {
+  manageBiosButton.disabled = true
+  showManageError('')
+  try {
+    applyState(await api.pickBios())
+  } catch (error) {
+    showManageError(String((error && error.message) || 'That folder could not be chosen.'))
+  } finally {
+    manageBiosButton.disabled = false
+  }
+})
+
+manageCreateFoldersButton.addEventListener('click', async () => {
+  manageCreateFoldersButton.disabled = true
+  showManageError('')
+  try {
+    const result = await api.createFolders()
+    const roots = result.roots || [result.romsRoot]
+    const where = roots.length > 1 ? `${roots.length} game folders and pools` : roots[0]
+    manageFoldersHintEl.textContent = `${result.count} folders ready under ${where}`
+    logLine(`Platform folders created under ${where} (${result.count} platforms).`, 'good')
+  } catch (error) {
+    showManageError(String((error && error.message) || 'The platform folders could not be created.'))
+  } finally {
+    manageCreateFoldersButton.disabled = false
+  }
+})
+
+manageWireButton.addEventListener('click', async () => {
+  manageWireButton.disabled = true
+  showManageError('')
+  try {
+    const { results, summary } = await api.wire()
+    for (const result of results) {
+      if (result.error) logLine(`${result.emulatorId}: ${result.error}`, 'bad')
+      for (const change of result.changes || []) {
+        if (change.changed) logLine(`${result.emulatorId}: ${change.file}`, 'good')
+      }
+    }
+    manageWireHintEl.textContent = summaryLine(summary)
+    logLine(`BIOS wiring: ${summaryLine(summary)}.`, summary.errors.length > 0 ? 'bad' : 'good')
+  } catch (error) {
+    showManageError(String((error && error.message) || 'The BIOS folders could not be written.'))
+  } finally {
+    manageWireButton.disabled = false
+  }
+})
+
+manageAchievementsForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const button = event.currentTarget.querySelector('button')
+  const username = manageRaUserEl.value.trim()
+  const token = manageRaTokenEl.value.trim()
+
+  if (username.length === 0 || token.length === 0) {
+    manageRaHintEl.textContent = 'A username and token are both needed.'
+    return
+  }
+
+  button.disabled = true
+  showManageError('')
+  try {
+    const { results, summary } = await api.achievements({ username, token })
+    manageRaTokenEl.value = ''
+    manageRaHintEl.textContent = `Applied: ${summaryLine(summary)}`
+    logLine(`RetroAchievements applied for ${username}: ${summaryLine(summary)}.`, 'good')
+    for (const result of results) {
+      for (const change of result.changes || []) {
+        if (change.changed) logLine(`${result.emulatorId}: ${change.file}`, 'good')
+      }
+    }
+  } catch (error) {
+    manageRaHintEl.textContent = String((error && error.message) || 'RetroAchievements could not be applied.')
+    logLine(manageRaHintEl.textContent, 'bad')
+  } finally {
+    button.disabled = false
+  }
+})
+
 manageRescanButton.addEventListener('click', async () => {
   manageRescanButton.disabled = true
   showManageError('')
@@ -390,6 +595,13 @@ manageRescanButton.addEventListener('click', async () => {
 
 document.addEventListener('keydown', (event) => {
   const key = event.key
+  const field = event.target && event.target.tagName
+  const typing = field === 'INPUT' || field === 'TEXTAREA' || field === 'SELECT'
+  // A username or token is typed here, so every letter that is not navigation belongs to the field.
+  if (typing) {
+    if (key === 'Escape') event.target.blur()
+    return
+  }
   if (key === 'Escape') back()
   else if (key === 'm' || key === 'M') {
     if (managing) closeManage()

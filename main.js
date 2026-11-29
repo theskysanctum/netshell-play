@@ -3,18 +3,20 @@
 // NetShell Play — the fullscreen frontend for the emulated library, and the library's own settings.
 //
 // The listing, the platforms, the emulator resolution and the launch are the vendored core's. What
-// this program adds is the one thing the frontend could not do on its own: choosing the games folder
-// and wiring a platform to an emulator, which used to be NetShell ROMs' window. The folders still
-// come from the shell's shared settings (paths.js), so a library on another drive is the same
-// library the launcher and the other programs read.
+// this program adds is everything the library needs set up: the games and BIOS folders, the platform
+// folders, which emulator is installed and which one each platform opens in, BIOS and
+// RetroAchievements wiring. Those were NetShell ROMs' and NetShell Config's windows; they are one
+// Manage screen here. The folders still come from the shell's shared settings (paths.js), so a
+// library on another drive is the same library the launcher and the other programs read.
 //
-// The two files it keeps are the ones NetShell ROMs kept, in the same place — emulators.json (the
-// registry) and roms.json (emulator paths picked by hand) under %APPDATA%\NetShell ROMs — so a
-// machine that had its platforms wired before the merge opens them in the same emulators, with
-// nothing to set up again.
+// The files it keeps are the ones those two programs kept, in the same places — emulators.json and
+// roms.json under %APPDATA%\NetShell ROMs, and setup.json under %APPDATA%\NetShell Setup — so a
+// machine that was wired before the merge opens its platforms in the same emulators, with nothing to
+// set up again.
 
 const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 const core = require('./vendor/netshell-core')
@@ -49,6 +51,49 @@ function registryFile() {
 
 function defaultSettings() {
   return { overrides: {} }
+}
+
+/**
+ * NetShell Config's file, under the folder that app named itself: the BIOS folder, the emulator
+ * paths picked by hand, and the RetroAchievements username (never the token).
+ */
+function setupFile() {
+  return path.join(app.getPath('appData'), 'NetShell Setup', 'setup.json')
+}
+
+function defaultSetup() {
+  return {
+    biosRoot: path.join(os.homedir(), 'NetShell', 'BIOS'),
+    overrides: {},
+    achievements: { username: '' },
+  }
+}
+
+let setup = null
+
+function currentSetup() {
+  if (setup === null) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(setupFile(), 'utf8'))
+      const defaults = defaultSetup()
+      setup = {
+        ...defaults,
+        ...parsed,
+        overrides: { ...defaults.overrides, ...(parsed.overrides || {}) },
+        achievements: { ...defaults.achievements, ...(parsed.achievements || {}) },
+      }
+    } catch {
+      setup = defaultSetup()
+    }
+  }
+  return setup
+}
+
+function saveSetup(patch = {}) {
+  setup = { ...currentSetup(), ...patch }
+  fs.mkdirSync(path.dirname(setupFile()), { recursive: true })
+  fs.writeFileSync(setupFile(), `${JSON.stringify(setup, null, 2)}\n`)
+  return setup
 }
 
 function currentSettings() {
@@ -89,9 +134,15 @@ function currentRegistry() {
 function detectedEmulators() {
   // One level into the shared emulators folder, which is where NetShell Store installs.
   return core.wiring.detectEmulators({
-    overrides: currentSettings().overrides,
+    overrides: handPickedOverrides(),
     extraRoots: paths.emulatorRoots(),
   })
+}
+
+// Both places a hand-picked emulator path can already be: NetShell Config's setup.json, and the
+// roms.json NetShell ROMs wrote for the same purpose. Config's wins, and neither file is rewritten.
+function handPickedOverrides() {
+  return { ...currentSettings().overrides, ...currentSetup().overrides }
 }
 
 // The launcher keeps the box art it has looked up, keyed "<slug>:<full path>". It is read at most
@@ -191,6 +242,17 @@ function scan() {
     coreVersion: coreVersion ?? core.platforms.coreVersion(),
     platformsKnown: platformsKnown || core.platforms.all().length,
     emulators: found.map((emulator) => ({ id: emulator.id, name: emulator.name, exePath: emulator.exePath })),
+    // What Config's window showed about them: which are installed, what they can be wired for, and
+    // the paths picked by hand so the screen can offer to forget them.
+    knownEmulators: core.wiring.EMULATORS.map((emulator) => ({
+      id: emulator.id,
+      name: emulator.name,
+      bios: emulator.bios,
+      achievements: emulator.achievements,
+    })),
+    overrides: handPickedOverrides(),
+    biosRoot: currentSetup().biosRoot,
+    achievementsUsername: currentSetup().achievements.username || '',
   }
 }
 
@@ -207,6 +269,27 @@ function launch(slug, romPath) {
 
 function ownerWindow() {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined
+}
+
+/**
+ * The games folder and every drive pool get one folder per platform: a collection spread over two
+ * drives needs the folders in both, or the games put in the second one have nowhere to go.
+ */
+function createPlatformFolders() {
+  const roots = paths.romRoots()
+  for (const root of roots) core.platforms.ensureSlugFoldersExist(root)
+  return { roots, romsRoot: roots[0], count: core.platforms.all().length }
+}
+
+/** Turns per-emulator wiring results into the one line the screen shows. */
+function summarize(results) {
+  const files = results.flatMap((result) => result.changes || [])
+  return {
+    emulators: results.length,
+    files: files.length,
+    changed: files.filter((file) => file.changed).length,
+    errors: results.filter((result) => result.error).map((result) => `${result.emulatorId}: ${result.error}`),
+  }
 }
 
 function registerHandlers() {
@@ -259,6 +342,62 @@ function registerHandlers() {
     currentRegistry().remove(slug)
     currentRegistry().save(registryFile())
     return scan()
+  })
+
+  ipcMain.handle('play:pick-bios', async () => {
+    const result = await dialog.showOpenDialog(ownerWindow(), {
+      title: 'Choose the BIOS folder',
+      defaultPath: currentSetup().biosRoot,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+
+    if (result.canceled || result.filePaths.length === 0) return scan()
+
+    saveSetup({ biosRoot: result.filePaths[0] })
+    return scan()
+  })
+
+  ipcMain.handle('play:pick-exe', async (_event, id) => {
+    const result = await dialog.showOpenDialog(ownerWindow(), {
+      title: 'Choose the emulator executable',
+      properties: ['openFile'],
+      filters: [{ name: 'Executables', extensions: ['exe'] }],
+    })
+
+    if (result.canceled || result.filePaths.length === 0) return scan()
+
+    saveSetup({ overrides: { ...currentSetup().overrides, [String(id || '')]: result.filePaths[0] } })
+    return scan()
+  })
+
+  ipcMain.handle('play:clear-override', (_event, id) => {
+    const picked = { ...currentSetup().overrides }
+    delete picked[String(id || '')]
+    saveSetup({ overrides: picked })
+    return scan()
+  })
+
+  ipcMain.handle('play:create-folders', () => createPlatformFolders())
+
+  ipcMain.handle('play:wire', () => {
+    const { romsRoot } = paths.read()
+    const { biosRoot } = currentSetup()
+    fs.mkdirSync(romsRoot, { recursive: true })
+    fs.mkdirSync(biosRoot, { recursive: true })
+
+    const results = core.wiring.wireAll({ biosRoot, romsRoot, emulators: detectedEmulators() })
+    return { results, summary: summarize(results) }
+  })
+
+  ipcMain.handle('play:achievements', (_event, payload = {}) => {
+    const username = String(payload.username || '').trim()
+    const token = String(payload.token || '').trim()
+    const emulators = detectedEmulators().filter((emulator) => emulator.achievements)
+
+    const results = core.wiring.applyAchievements({ username, token, emulators })
+    // The token is a credential: it is used for this pass and deliberately never written to disk.
+    saveSetup({ achievements: { username } })
+    return { results, summary: summarize(results) }
   })
 
   ipcMain.handle('theme:accent', () => shellAccent())
@@ -356,10 +495,15 @@ function runSmoke() {
           const read = {
             shown: !document.getElementById('manage').hidden,
             core: document.getElementById('manage-core').textContent,
+            sections: [...document.querySelectorAll('.manage-section h3')].map((heading) => heading.textContent),
             root: document.getElementById('manage-root').textContent,
+            bios: document.getElementById('manage-bios').textContent,
             rows: document.querySelectorAll('#manage-platforms .manage-platform').length,
             wired: document.querySelectorAll('#manage-platforms .manage-platform.wired').length,
             buttons: [...document.querySelectorAll('#manage-platforms button')].map((button) => button.textContent.trim()),
+            emulators: [...document.querySelectorAll('#manage-emulators .manage-emulator .manage-emulator-name')].map((name) => name.textContent),
+            installed: document.querySelectorAll('#manage-emulators .manage-emulator:not(.missing)').length,
+            log: document.querySelectorAll('#manage-log li').length,
           }
           document.getElementById('manage-close').click()
           await new Promise((resolve) => setTimeout(resolve, 120))
@@ -376,10 +520,21 @@ function runSmoke() {
       errors.push(`pad: ${String((error && error.message) || error)}`)
     }
     const state = scan()
+    // The folder writer is the one Manage action a hidden smoke run may perform, and only when the
+    // profile is a throwaway one: it creates a folder per platform under the games folder it reads.
+    let folders = null
+    if (process.env.NSPLAY_SMOKE_FOLDERS) {
+      try {
+        folders = createPlatformFolders()
+      } catch (error) {
+        errors.push(`create-folders: ${String((error && error.message) || error)}`)
+      }
+    }
     process.stdout.write(
       `${JSON.stringify({
         ok: errors.length === 0,
         totalGames: state.totalGames,
+        folders,
         platforms: state.platforms.map((platform) => `${platform.slug}:${platform.games.length}`),
         emulators: state.emulators.map((emulator) => emulator.id),
         coreVersion: state.coreVersion,
