@@ -82,7 +82,10 @@ walks back out. The platform chips carry the artwork RGSX downloaded for that fo
 `catalog.json` names each platform's `artwork/<id>.png`). Those files are the console's logo, wide and
 on white, so a chip is the white mark itself at 30px and drops the name it would otherwise repeat;
 the name stays as the tab's label and tooltip, and as the chip's text where a platform has no
-artwork. A d-pad press scrolls the list and the platform
+artwork. Those marks are greyscale rather than flat white, so a logo keeps its own shading. The
+chrome's marks are Batocera's too — the wordmark's controller, Manage's gear and Play's controller
+come from the default theme's icon set (`assets/batocera/`, with its source noted there), not from a
+web icon font. A d-pad press scrolls the list and the platform
 strip in place, never the window under them. When it has to scroll, it scrolls one centred
 column instead of stretching rows from edge to edge. When the five sections do not fit — a long platform list, a
 window narrower than 1536, a short screen — the two columns fold into one so that order is also the

@@ -10,14 +10,6 @@
   src: url('fonts/Exo2.ttf') format('truetype');
 }
 
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('fonts/material-symbols.woff2') format('woff2');
-}
-
 :root {
   --accent: #f2f2f2;
   --stage: #07070a;
@@ -64,15 +56,16 @@ body::before {
   opacity: 0.75;
 }
 
+/* The chrome's marks come from Batocera's default theme (Carbon) rather than a web icon font, so the
+   frontend wears the same icons as the frontend this library runs under. The theme ships them white;
+   the filter makes the black SVG shapes white too, so a mark is a mark whatever it was drawn as. */
 .icon {
   display: inline-block;
-  font-family: 'Material Symbols Outlined';
-  font-size: 22px;
-  font-style: normal;
-  font-weight: normal;
-  line-height: 1;
-  letter-spacing: normal;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
   vertical-align: -4px;
+  filter: brightness(0) invert(1);
 }
 
 /* ---- header --------------------------------------------------------------------------------- */
@@ -87,15 +80,15 @@ body::before {
 
 .mark {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   white-space: nowrap;
 }
 
 .mark .icon {
-  color: var(--accent);
-  font-size: 26px;
-  transform: translateY(3px);
+  width: 26px;
+  height: 26px;
+  align-self: center;
 }
 
 .wordmark {
@@ -166,8 +159,12 @@ body::before {
   height: 30px;
   flex: none;
   object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: 0.82;
+  /* Greyscale rather than solid white: the logo keeps its own shading. Inverting turns the white page
+     these PNGs were cut from black, and screen blending drops black against the pill, so no alpha
+     channel is needed to keep the mark from sitting in a white box. */
+  filter: grayscale(1) invert(1);
+  mix-blend-mode: screen;
+  opacity: 0.9;
 }
 
 .platform.active img {
@@ -465,7 +462,8 @@ body::before {
 }
 
 .hints .icon {
-  font-size: 16px;
+  width: 16px;
+  height: 16px;
   vertical-align: -3px;
 }
 
@@ -539,7 +537,8 @@ kbd {
 }
 
 .manage-open .icon {
-  font-size: 18px;
+  width: 18px;
+  height: 18px;
   vertical-align: -3px;
 }
 
