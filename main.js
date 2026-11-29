@@ -1,15 +1,19 @@
 'use strict'
 
-// NetShell Play — the fullscreen frontend for the emulated library.
+// NetShell Play — the fullscreen frontend for the emulated library, and the library's own settings.
 //
-// It owns no data of its own. The library, the platforms, the emulator wiring and the launch are the
-// vendored core's (the same code NetShell ROMs runs), the folders come from the shell's shared
-// settings (paths.js), and the per-platform emulator comes from NetShell ROMs' registry — so a
-// platform opens in the emulator that was chosen there, not a second guess from this program.
+// The listing, the platforms, the emulator resolution and the launch are the vendored core's. What
+// this program adds is the one thing the frontend could not do on its own: choosing the games folder
+// and wiring a platform to an emulator, which used to be NetShell ROMs' window. The folders still
+// come from the shell's shared settings (paths.js), so a library on another drive is the same
+// library the launcher and the other programs read.
 //
-// Box art, where it exists, is read from the launcher's metadata cache. Nothing is written here.
+// The two files it keeps are the ones NetShell ROMs kept, in the same place — emulators.json (the
+// registry) and roms.json (emulator paths picked by hand) under %APPDATA%\NetShell ROMs — so a
+// machine that had its platforms wired before the merge opens them in the same emulators, with
+// nothing to set up again.
 
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -22,31 +26,72 @@ const SMOKE = process.argv.includes('--smoke')
 app.setName('NetShell Play')
 
 let mainWindow = null
+let settings = null
 let registry = null
 let artCache = null
 let artCacheAt = 0
 
-/** NetShell ROMs' own files: the registry and the hand-picked emulator paths live there. */
+/**
+ * The library's own files. They live under the folder NetShell ROMs used, not under this program's
+ * own userData: the wiring the two shared before the merge is the wiring this one keeps.
+ */
 function romsFile(name) {
   return path.join(app.getPath('appData'), 'NetShell ROMs', name)
 }
 
+function settingsFile() {
+  return romsFile('roms.json')
+}
+
+function registryFile() {
+  return romsFile('emulators.json')
+}
+
+function defaultSettings() {
+  return { overrides: {} }
+}
+
+function currentSettings() {
+  if (settings === null) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))
+      const defaults = defaultSettings()
+      settings = {
+        ...defaults,
+        ...parsed,
+        overrides: { ...defaults.overrides, ...(parsed.overrides || {}) },
+      }
+    } catch {
+      settings = defaultSettings()
+    }
+  }
+
+  // The folders belong to Settings → Advanced, so they are read fresh each time rather than saved
+  // here: one choice covers every program, and a change made in the shell shows up on the next scan.
+  const shared = paths.read()
+  return { ...settings, romsRoot: shared.romsRoot, pools: shared.pools, emulatorsRoot: shared.emulatorsRoot }
+}
+
+function saveSettings(patch = {}) {
+  // Only this program's own settings are stored here; the folders are the shell's.
+  const { romsRoot, pools, emulatorsRoot, ...own } = { ...currentSettings(), ...patch }
+  settings = own
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true })
+  fs.writeFileSync(settingsFile(), `${JSON.stringify(settings, null, 2)}\n`)
+  return currentSettings()
+}
+
 function currentRegistry() {
-  if (registry === null) registry = core.EmulatorRegistry.load(romsFile('emulators.json'))
+  if (registry === null) registry = core.EmulatorRegistry.load(registryFile())
   return registry
 }
 
-function overrides() {
-  try {
-    const saved = JSON.parse(fs.readFileSync(romsFile('roms.json'), 'utf8'))
-    return saved && typeof saved.overrides === 'object' && saved.overrides !== null ? saved.overrides : {}
-  } catch {
-    return {}
-  }
-}
-
 function detectedEmulators() {
-  return core.wiring.detectEmulators({ overrides: overrides(), extraRoots: paths.emulatorRoots() })
+  // One level into the shared emulators folder, which is where NetShell Store installs.
+  return core.wiring.detectEmulators({
+    overrides: currentSettings().overrides,
+    extraRoots: paths.emulatorRoots(),
+  })
 }
 
 // The launcher keeps the box art it has looked up, keyed "<slug>:<full path>". It is read at most
@@ -81,10 +126,19 @@ function rootFor(romPath) {
   }) || ''
 }
 
+/**
+ * The whole library: one entry per platform folder that actually holds something playable.
+ *
+ * The games folder and every drive pool are read as one library, so a collection split across
+ * drives is listed once, with all of its games. The same pass gathers what the Manage screen shows:
+ * the folders, what the core is, and which emulator each platform resolves to.
+ */
 function scan() {
   const found = detectedEmulators()
   const roots = paths.romRoots()
   const merged = new Map()
+  let coreVersion = null
+  let platformsKnown = 0
 
   for (const root of roots) {
     let base
@@ -93,6 +147,10 @@ function scan() {
     } catch {
       // A missing or unreadable pool costs its own games, not the rest of the library.
       continue
+    }
+    if (coreVersion === null) {
+      coreVersion = base.coreVersion
+      platformsKnown = base.platformsKnown
     }
     for (const platform of base.platforms) {
       const entry = merged.get(platform.slug)
@@ -113,6 +171,7 @@ function scan() {
       slug: platform.slug,
       name: platform.name,
       emulator: platform.launcher === null ? null : platform.launcher.name,
+      launcher: platform.launcher === null ? null : { name: platform.launcher.name, source: platform.launcher.source },
       games: platform.games.map((game) => ({
         title: game.title,
         path: game.path,
@@ -121,14 +180,21 @@ function scan() {
       })),
     }))
 
+  const shared = paths.read()
+
   return {
     platforms,
     totalGames: platforms.reduce((total, platform) => total + platform.games.length, 0),
     roots,
-    emulators: found.map((emulator) => emulator.id),
+    romsRoot: roots[0],
+    settings: { romsRoot: shared.romsRoot, pools: shared.pools, emulatorsRoot: shared.emulatorsRoot },
+    coreVersion: coreVersion ?? core.platforms.coreVersion(),
+    platformsKnown: platformsKnown || core.platforms.all().length,
+    emulators: found.map((emulator) => ({ id: emulator.id, name: emulator.name, exePath: emulator.exePath })),
   }
 }
 
+/** Starts one ROM with the emulator its platform resolves to; the core owns the check and spawn. */
 function launch(slug, romPath) {
   return core.library.launch({
     romsRoot: rootFor(romPath),
@@ -139,8 +205,13 @@ function launch(slug, romPath) {
   })
 }
 
+function ownerWindow() {
+  return mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined
+}
+
 function registerHandlers() {
   ipcMain.handle('play:state', () => scan())
+  ipcMain.handle('play:rescan', () => scan())
   ipcMain.handle('play:pad', () => {
     try {
       return pad.read()
@@ -153,6 +224,43 @@ function registerHandlers() {
     app.quit()
     return { ok: true }
   })
+
+  ipcMain.handle('play:pick-root', async () => {
+    const result = await dialog.showOpenDialog(ownerWindow(), {
+      title: 'Choose the games folder',
+      defaultPath: currentSettings().romsRoot,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+
+    if (result.canceled || result.filePaths.length === 0) return scan()
+
+    // Written to the shared settings, so every other NetShell program reads the same folder.
+    paths.write({ romsRoot: result.filePaths[0] })
+    return scan()
+  })
+
+  ipcMain.handle('play:set-emulator', async (_event, slug) => {
+    if (!core.platforms.isKnownSlug(slug)) throw new Error(`"${slug}" is not in the platform table.`)
+
+    const result = await dialog.showOpenDialog(ownerWindow(), {
+      title: `Choose the emulator for ${core.platforms.find(slug).name}`,
+      properties: ['openFile'],
+      filters: [{ name: 'Executables', extensions: ['exe'] }],
+    })
+
+    if (result.canceled || result.filePaths.length === 0) return scan()
+
+    currentRegistry().set(slug, result.filePaths[0])
+    currentRegistry().save(registryFile())
+    return scan()
+  })
+
+  ipcMain.handle('play:clear-emulator', (_event, slug) => {
+    currentRegistry().remove(slug)
+    currentRegistry().save(registryFile())
+    return scan()
+  })
+
   ipcMain.handle('theme:accent', () => shellAccent())
 }
 
@@ -204,7 +312,8 @@ registerHandlers()
 
 /**
  * --smoke: boots the real window hidden, reports what the renderer built, what the pad reports and
- * what the library holds, so a broken preload, CSP or renderer exception fails a check.
+ * what the library holds, so a broken preload, CSP or renderer exception fails a check. The Manage
+ * screen is opened and read too, since it is the part that used to live in another program.
  */
 function runSmoke() {
   const errors = []
@@ -238,6 +347,28 @@ function runSmoke() {
     } catch (error) {
       errors.push(`executeJavaScript: ${error.message}`)
     }
+    let manage = null
+    try {
+      manage = await window.webContents.executeJavaScript(
+        `(async () => {
+          document.getElementById('manage-open').click()
+          await new Promise((resolve) => setTimeout(resolve, 250))
+          const read = {
+            shown: !document.getElementById('manage').hidden,
+            core: document.getElementById('manage-core').textContent,
+            root: document.getElementById('manage-root').textContent,
+            rows: document.querySelectorAll('#manage-platforms .manage-platform').length,
+            wired: document.querySelectorAll('#manage-platforms .manage-platform.wired').length,
+            buttons: [...document.querySelectorAll('#manage-platforms button')].map((button) => button.textContent.trim()),
+          }
+          document.getElementById('manage-close').click()
+          await new Promise((resolve) => setTimeout(resolve, 120))
+          return { ...read, closed: document.getElementById('manage').hidden }
+        })()`,
+      )
+    } catch (error) {
+      errors.push(`manage: ${error.message}`)
+    }
     let sample = null
     try {
       sample = pad.read()
@@ -250,7 +381,10 @@ function runSmoke() {
         ok: errors.length === 0,
         totalGames: state.totalGames,
         platforms: state.platforms.map((platform) => `${platform.slug}:${platform.games.length}`),
-        emulators: state.emulators,
+        emulators: state.emulators.map((emulator) => emulator.id),
+        coreVersion: state.coreVersion,
+        romsRoot: state.romsRoot,
+        manage,
         pad: sample,
         rendered,
         errors,

@@ -17,14 +17,18 @@
         <span id="count" class="count"></span>
       </div>
       <div id="platforms" class="platforms" role="tablist" aria-label="Platforms"></div>
+      <button id="manage-open" class="manage-open" type="button">
+        <span class="icon" aria-hidden="true">tune</span>
+        <span>Manage</span>
+      </button>
     </header>
 
     <main class="stage">
       <section class="shelf" aria-label="Games">
         <div id="games" class="games" role="listbox" aria-label="Games on this platform"></div>
         <p id="empty" class="empty" hidden>
-          No games in the library yet — point <strong>Settings → Advanced</strong> at your games
-          folder, or let NetShell Store install an emulator for one.
+          No games in the library yet — point <strong>Manage</strong> at your games folder, or let
+          NetShell Store install an emulator for one.
         </p>
       </section>
 
@@ -48,9 +52,33 @@
       <span><kbd>←</kbd><kbd>→</kbd> Platform</span>
       <span><kbd>↑</kbd><kbd>↓</kbd> Game</span>
       <span><kbd>Enter</kbd> / <span class="icon" aria-hidden="true">gamepad</span> A Play</span>
-      <span><kbd>Esc</kbd> / <span class="icon" aria-hidden="true">gamepad</span> B Back to NetShell</span>
+      <span><kbd>Esc</kbd> / <span class="icon" aria-hidden="true">gamepad</span> B Back</span>
+      <span><kbd>M</kbd> / <span class="icon" aria-hidden="true">gamepad</span> Start Manage</span>
       <span id="pad" class="pad"></span>
     </footer>
+
+    <section id="manage" class="manage" aria-label="Library settings" hidden>
+      <div class="manage-head">
+        <h2>Library</h2>
+        <p id="manage-core" class="manage-core"></p>
+      </div>
+
+      <div class="manage-folder">
+        <span class="manage-label">Games folder</span>
+        <code id="manage-root" class="manage-path"></code>
+        <button id="manage-root-pick" class="manage-button" type="button">Choose…</button>
+      </div>
+      <p id="manage-hint" class="manage-hint"></p>
+
+      <div id="manage-platforms" class="manage-platforms" role="list"></div>
+
+      <p id="manage-error" class="manage-error" role="status" hidden></p>
+
+      <div class="manage-foot">
+        <button id="manage-rescan" class="manage-button" type="button">Rescan</button>
+        <button id="manage-close" class="manage-button primary" type="button">Back to the shelf</button>
+      </div>
+    </section>
 
     <script src="renderer.js"></script>
   </body>
