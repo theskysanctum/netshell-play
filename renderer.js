@@ -344,11 +344,14 @@ function managePlatformRow(entry) {
   count.className = 'manage-platform-count'
   count.textContent = `${entry.games.length} game${entry.games.length === 1 ? '' : 's'}`
 
+  // The row is one line beside ten others, so it names the emulator and leaves "opens in" to the
+  // tooltip: a 40-character sentence twice per row is what squeezed the platform grid before.
   const emulator = document.createElement('span')
   emulator.className = wired ? 'manage-platform-emulator' : 'manage-platform-emulator muted'
-  emulator.textContent = wired
+  emulator.textContent = wired ? entry.launcher.name : 'No emulator'
+  emulator.title = wired
     ? `Opens in ${entry.launcher.name}${entry.launcher.source === 'core-map' ? ' (core map)' : ''}`
-    : 'No emulator set'
+    : 'No emulator is set for this platform'
 
   const actions = document.createElement('span')
   actions.className = 'manage-platform-actions'
