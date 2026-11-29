@@ -401,10 +401,30 @@ function renderManage() {
     note.className = 'manage-empty'
     note.textContent = 'Nothing to wire yet — a platform appears here once its folder holds a game.'
     managePlatformsEl.append(note)
+    settleManageLayout()
     return
   }
   for (const entry of state.platforms) managePlatformsEl.append(managePlatformRow(entry))
+  settleManageLayout()
 }
+
+/**
+ * Two columns only while they fit. When they do not — a long platform list, a window that is not
+ * 1536 wide, a short screen — the body stacks into one column, so the d-pad's order is the page's
+ * order and walking it down never scrolls backwards to reach a control that was laid out above.
+ */
+function settleManageLayout() {
+  const body = manageBodyEl()
+  if (!body) return
+  const fits = () => body.scrollHeight <= body.clientHeight + 1
+  manageEl.classList.remove('stacked')
+  if (fits()) return
+  manageEl.classList.add('stacked')
+}
+
+window.addEventListener('resize', () => {
+  if (managing) settleManageLayout()
+})
 
 function applyState(next) {
   if (next) state = next
@@ -438,6 +458,52 @@ async function unwire(slug, button) {
     button.disabled = false
   }
 }
+
+function manageBodyEl() {
+  return manageEl.querySelector('.manage-body')
+}
+
+/**
+ * Every control the pad can land on, in the order the sections are laid out. Ten platforms are six
+ * rows tall, forty are twenty: the list is read from the DOM rather than assumed.
+ */
+function manageFocusables() {
+  return [...manageEl.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')].filter(
+    (element) => !element.disabled && element.getClientRects().length > 0,
+  )
+}
+
+/**
+ * Keeps the focused control on screen by scrolling the body the amount it is out by. Nearest with a
+ * margin, not centred: the next few rows stay visible, so a press does not move the page for nothing.
+ */
+function revealInManage(element) {
+  const body = manageBodyEl()
+  if (!body || !element) return
+  const box = element.getBoundingClientRect()
+  const view = body.getBoundingClientRect()
+  const margin = 28
+  if (box.top < view.top + margin) body.scrollTop -= view.top + margin - box.top
+  else if (box.bottom > view.bottom - margin) body.scrollTop += box.bottom - (view.bottom - margin)
+}
+
+/** Moves the pad's focus by one control, wrapping at either end. */
+function moveManageFocus(step) {
+  const items = manageFocusables()
+  if (items.length === 0) return
+  const current = items.indexOf(document.activeElement)
+  const index = current === -1 ? (step > 0 ? 0 : items.length - 1) : (current + step + items.length) % items.length
+  items[index].focus({ preventScroll: true })
+  revealInManage(items[index])
+}
+
+function activateManageFocus() {
+  const active = document.activeElement
+  if (active && manageEl.contains(active) && typeof active.click === 'function') active.click()
+}
+
+// A click moves focus too, and a control focused by mouse should come into view the same way.
+manageEl.addEventListener('focusin', (event) => revealInManage(event.target))
 
 async function pickExe(id, button) {
   button.disabled = true
@@ -475,7 +541,12 @@ function openManage() {
   showManageError('')
   setStatus('')
   renderManage()
-  manageCloseButton.focus()
+  const body = manageBodyEl()
+  if (body) body.scrollTop = 0
+  // The top of the screen, not the footer: a d-pad that starts at the first control walks the
+  // sections in the order they are read.
+  const first = manageFocusables()[0]
+  if (first) first.focus({ preventScroll: true })
   const found = (state.emulators || []).length
   if (manageLogEl.children.length === 0) logLine(`${found} emulator${found === 1 ? '' : 's'} detected.`)
 }
@@ -610,7 +681,13 @@ document.addEventListener('keydown', (event) => {
     if (managing) closeManage()
     else openManage()
   } else if (managing) {
-    // The screen is a place, not an overlay over a list: nothing under it moves while it is open.
+    // The screen is a place, not an overlay over a list: nothing under it moves while it is open,
+    // and the arrows walk the controls instead of the shelf behind them.
+    if (key === 'ArrowUp' || key === 'ArrowLeft') moveManageFocus(-1)
+    else if (key === 'ArrowDown' || key === 'ArrowRight') moveManageFocus(1)
+    else if (key === 'Enter' || key === ' ') activateManageFocus()
+    else return
+    event.preventDefault()
     return
   } else if (key === 'ArrowLeft') move('left')
   else if (key === 'ArrowRight') move('right')
@@ -639,7 +716,13 @@ if (api && typeof api.onInput === 'function') {
       back()
       return
     }
-    if (managing) return
+    if (managing) {
+      // The pad has no pointer and no scroll gesture, so the d-pad walks the controls and the body
+      // follows the focus.
+      if (event.type === 'nav') moveManageFocus(event.direction === 'up' || event.direction === 'left' ? -1 : 1)
+      else if (event.type === 'confirm') activateManageFocus()
+      return
+    }
     if (event.type === 'nav') move(event.direction)
     else if (event.type === 'confirm') launchSelected()
   })

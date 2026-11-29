@@ -52,6 +52,8 @@ pad through koffi, and without it the program will not start.
 | Change game | D-pad / left stick up and down | `↑` `↓` |
 | Play | A | `Enter` or `Space` |
 | Manage the library | Start | `M` |
+| Move through Manage, choosing a control | D-pad / left stick | arrow keys |
+| Choose the focused control in Manage | A | `Enter` or `Space` |
 | Close Manage, or back to NetShell | B or Back | `Esc` |
 
 Manage is the whole subsystem in five sections:
@@ -67,6 +69,12 @@ Manage is the whole subsystem in five sections:
 While it is open the shelf does not move — the screen is a place, not an overlay you can drive both at
 once. Typing in the username and token fields is typing: the navigation keys and `M` are left to the
 field, and `Esc` leaves it rather than closing the screen.
+
+The screen is the pad's: focus is the pointer, the d-pad moves it control by control in the order the
+sections are read, and the body scrolls to keep the focused control on screen — the pad has no scroll
+gesture, so nothing may depend on one. When the five sections do not fit — a long platform list, a
+window narrower than 1536, a short screen — the two columns fold into one so that order is also the
+page order, and a list is walked downwards instead of jumping back to the top of a second column.
 
 The pad comes from NetShell, which is the process that actually holds it: SDL3 there keeps the
 controller open, and HidHide can hide it from every other program, so a second process lists no pads
