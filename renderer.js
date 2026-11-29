@@ -363,7 +363,15 @@ function renderHero() {
   heroPlatform.textContent = current.name
   heroTitle.textContent = entry.title
   heroFile.textContent = entry.file
-  heroEmulator.textContent = current.emulator ? `Opens in ${current.emulator}` : 'No emulator is set for this platform — Manage wires one'
+  if (!current.emulator) {
+    heroEmulator.textContent = 'No emulator is known for this platform — Batocera lists none this program can start'
+  } else {
+    const launcher = current.launcher || {}
+    const core = launcher.core ? ` · ${launcher.core}` : ''
+    heroEmulator.textContent = `Opens in ${current.emulator}${core}${
+      launcher.pending ? ' — the core is fetched on first play' : ''
+    }`
+  }
   heroInitial.textContent = entry.art ? '' : initialOf(entry.title)
   heroArt.querySelector('img')?.remove()
   if (entry.art) {
@@ -575,9 +583,16 @@ function managePlatformRow(entry) {
   // tooltip: a 40-character sentence twice per row is what squeezed the platform grid before.
   const emulator = document.createElement('span')
   emulator.className = wired ? 'manage-platform-emulator' : 'manage-platform-emulator muted'
-  emulator.textContent = wired ? entry.launcher.name : 'No emulator'
+  const core = wired && entry.launcher.core ? ` · ${entry.launcher.core}` : ''
+  emulator.textContent = wired ? `${entry.launcher.name}${core}` : 'No emulator'
   emulator.title = wired
-    ? `Opens in ${entry.launcher.name}${entry.launcher.source === 'core-map' ? ' (core map)' : ''}`
+    ? `Opens in ${entry.launcher.name}${core}${
+        entry.launcher.source === 'batocera'
+          ? entry.launcher.pending
+            ? ' — Batocera’s default, its core fetched on first play'
+            : ' — Batocera’s default'
+          : ' — chosen by hand'
+      }`
     : 'No emulator is set for this platform'
 
   const actions = document.createElement('span')

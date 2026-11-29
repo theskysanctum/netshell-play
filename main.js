@@ -23,6 +23,20 @@ const { pathToFileURL } = require('node:url')
 const core = require('./vendor/netshell-core')
 const paths = require('./paths')
 const pad = require('./pad')
+const retroCores = require('./cores')
+
+// Batocera's own table, copied out of its es_systems.yml by tools/build-batocera-table.js: one entry
+// per platform, in Batocera's order of preference, each with the cores it names. It is the program's
+// defaults, so a library wires itself instead of waiting for someone to pick an emulator per platform.
+const BATOCERA = require('./data/batocera-systems.json')
+const STANDALONE_IDS = {
+  mame: 'mame',
+  dolphin: 'dolphin',
+  dolphin_triforce: 'dolphin',
+  pcsx2: 'pcsx2',
+  duckstation: 'duckstation',
+  melonds: 'melonds',
+}
 
 const SMOKE = process.argv.includes('--smoke')
 
@@ -132,6 +146,75 @@ function currentRegistry() {
   return registry
 }
 
+/**
+ * What Batocera would start this platform with, on this machine.
+ *
+ * First the emulators it lists that are already installed — a libretro core that is on disk, or a
+ * standalone it knows. When nothing is installed yet, the core Batocera names first is returned with
+ * `pending` set: the first press of Play fetches that core rather than opening a dialog.
+ */
+function batoceraLaunch(slug, found) {
+  const entries = BATOCERA.systems[slug] || []
+  const retroArch = found.find((emulator) => emulator.id === 'retroarch') || null
+
+  for (const entry of entries) {
+    if (entry.emulator === 'libretro') {
+      if (!retroArch) continue
+      for (const name of entry.cores) {
+        if (!retroCores.hasCore(retroArch, name)) continue
+        return {
+          emulatorPath: retroArch.exePath,
+          argumentTemplate: `-L "${retroCores.corePath(retroArch, name)}" "{rom}"`,
+          name: 'RetroArch',
+          core: name,
+        }
+      }
+      continue
+    }
+
+    const id = STANDALONE_IDS[entry.emulator]
+    const installed = id === undefined ? null : found.find((emulator) => emulator.id === id)
+    if (installed) {
+      return {
+        emulatorPath: installed.exePath,
+        argumentTemplate: '"{rom}"',
+        name: installed.name,
+        core: (entry.cores || [])[0] || '',
+      }
+    }
+  }
+
+  if (retroArch) {
+    for (const entry of entries) {
+      if (entry.emulator !== 'libretro' || entry.cores.length === 0) continue
+      const name = entry.cores[0]
+      return {
+        emulatorPath: retroArch.exePath,
+        argumentTemplate: `-L "${retroCores.corePath(retroArch, name)}" "{rom}"`,
+        name: 'RetroArch',
+        core: name,
+        pending: name,
+      }
+    }
+  }
+
+  return null
+}
+
+/** The registry the core reads: a path picked by hand first, then Batocera's defaults. */
+function launchers(found) {
+  return {
+    for(slug) {
+      const manual = currentRegistry().for(slug)
+      if (manual) return manual
+      const automatic = batoceraLaunch(slug, found)
+      return automatic === null
+        ? null
+        : { emulatorPath: automatic.emulatorPath, argumentTemplate: automatic.argumentTemplate }
+    },
+  }
+}
+
 function detectedEmulators() {
   // One level into the shared emulators folder, which is where NetShell Store installs.
   return core.wiring.detectEmulators({
@@ -235,7 +318,7 @@ function scan() {
   for (const root of roots) {
     let base
     try {
-      base = core.library.scan({ romsRoot: root, registry: currentRegistry(), found })
+      base = core.library.scan({ romsRoot: root, registry: launchers(found), found })
     } catch {
       // A missing or unreadable pool costs its own games, not the rest of the library.
       continue
@@ -259,19 +342,33 @@ function scan() {
   const platforms = [...merged.values()]
     .filter((platform) => platform.games.length > 0)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((platform) => ({
-      slug: platform.slug,
-      name: platform.name,
-      art: platformArtwork().get(platform.slug.toLowerCase()) || '',
-      emulator: platform.launcher === null ? null : platform.launcher.name,
-      launcher: platform.launcher === null ? null : { name: platform.launcher.name, source: platform.launcher.source },
-      games: platform.games.map((game) => ({
-        title: game.title,
-        path: game.path,
-        file: game.file,
-        art: coverFor(platform.slug, game.path),
-      })),
-    }))
+    .map((platform) => {
+      const manual = currentRegistry().for(platform.slug)
+      const automatic = manual === null ? batoceraLaunch(platform.slug, found) : null
+      return {
+        slug: platform.slug,
+        name: platform.name,
+        art: platformArtwork().get(platform.slug.toLowerCase()) || '',
+        emulator: platform.launcher === null ? null : platform.launcher.name,
+        launcher:
+          platform.launcher === null
+            ? null
+            : {
+                name: platform.launcher.name,
+                // A path picked by hand is still the user's; everything else is Batocera's table.
+                source: manual === null ? 'batocera' : 'registry',
+                core: automatic === null ? '' : automatic.core,
+                // Set when the core this platform needs is not on disk yet: Play fetches it first.
+                pending: automatic !== null && automatic.pending ? automatic.pending : '',
+              },
+        games: platform.games.map((game) => ({
+          title: game.title,
+          path: game.path,
+          file: game.file,
+          art: coverFor(platform.slug, game.path),
+        })),
+      }
+    })
 
   const shared = paths.read()
 
@@ -298,14 +395,24 @@ function scan() {
   }
 }
 
-/** Starts one ROM with the emulator its platform resolves to; the core owns the check and spawn. */
-function launch(slug, romPath) {
+/**
+ * Starts one ROM with the emulator its platform resolves to; the core owns the check and spawn.
+ * A platform whose core has never been fetched gets it here, before the emulator is started, so a
+ * fresh machine plays on the first press instead of asking which emulator to use.
+ */
+async function launch(slug, romPath) {
+  const found = detectedEmulators()
+  const manual = currentRegistry().for(slug)
+  const automatic = manual === null ? batoceraLaunch(slug, found) : null
+  if (automatic !== null && automatic.pending) {
+    await retroCores.ensureCore(found.find((emulator) => emulator.id === 'retroarch'), automatic.pending)
+  }
   return core.library.launch({
     romsRoot: rootFor(romPath),
     slug,
     romPath,
-    registry: currentRegistry(),
-    found: detectedEmulators(),
+    registry: launchers(found),
+    found,
   })
 }
 
@@ -525,6 +632,7 @@ function runSmoke() {
           indexFilled: document.querySelectorAll('.game-index .index-key:not(:disabled)').length,
           selected: document.querySelector('.game.selected .title')?.textContent || '',
           hero: document.getElementById('hero-title').textContent,
+          heroEmulator: document.getElementById('hero-emulator').textContent,
           empty: document.getElementById('empty').hidden === false,
           accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
         })`,
@@ -546,6 +654,10 @@ function runSmoke() {
             bios: document.getElementById('manage-bios').textContent,
             rows: document.querySelectorAll('#manage-platforms .manage-platform').length,
             wired: document.querySelectorAll('#manage-platforms .manage-platform.wired').length,
+            platformLaunchers: [...document.querySelectorAll('#manage-platforms .manage-platform')].map((row) => ({
+              name: row.querySelector('.manage-platform-name').textContent,
+              emulator: row.querySelector('.manage-platform-emulator').textContent,
+            })),
             buttons: [...document.querySelectorAll('#manage-platforms button')].map((button) => button.textContent.trim()),
             emulators: [...document.querySelectorAll('#manage-emulators .manage-emulator .manage-emulator-name')].map((name) => name.textContent),
             installed: document.querySelectorAll('#manage-emulators .manage-emulator:not(.missing)').length,

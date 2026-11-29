@@ -57,12 +57,22 @@ pad through koffi, and without it the program will not start.
 | Choose the focused control in Manage | A | `Enter` or `Space` |
 | Close Manage, or back to NetShell | B or Back | `Esc` |
 
+Platforms wire themselves. `data/batocera-systems.json` is Batocera's own `es_systems.yml` (branch 39)
+turned into a table by `tools/build-batocera-table.js`: for each platform, the emulators Batocera lists
+in its order of preference and the cores each one names. A platform uses the first of those that is
+already installed here — a libretro core that is on disk, or a standalone this program knows — and
+picks up the core `RetroArch` needs on its own. When nothing for that platform is installed yet, the
+core Batocera names first is fetched from libretro's buildbot into RetroArch's `cores` folder the first
+time one of its games is played, so a fresh machine plays on the first press of Play rather than
+opening a dialog. The per-platform **Change…** in Manage is now an override for the odd case, not a
+step in setting the library up.
+
 Manage is the whole subsystem in five sections:
 
 | Section | What it does |
 | --- | --- |
 | Folders | the games folder and the BIOS folder, **Create platform folders** — one `<slug>` folder per platform in the games folder and every drive pool — and **Rescan**, third control on the screen rather than something below the last platform row |
-| Platforms | one row per platform with games, showing which emulator it opens in, with **Set emulator…** / **Change…** and **Use default** |
+| Platforms | one row per platform with games, showing the emulator and core it opens in (`RetroArch · stella`), with **Change…** to override that by hand and **Use default** to go back to Batocera's choice |
 | Emulators | every emulator the core knows, installed or not, with **Locate…** / **Change…** for one installed somewhere else and **Forget path** to drop a hand-picked location |
 | RetroAchievements | a username and API token, applied to RetroArch, Dolphin and PCSX2; the token is used once and never written to disk |
 | Activity | what the last actions did, one line each |
