@@ -144,9 +144,9 @@ body::before {
 .platform {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   flex: none;
-  padding: 12px 20px;
+  padding: 11px 16px;
   border: 1px solid transparent;
   border-radius: 999px;
   color: var(--dim);
@@ -158,16 +158,16 @@ body::before {
 }
 
 /* RGSX's platform artwork is the console's brand mark — a wide logo on white, 1900×400 or so — not a
-   square icon. At chip size the only way it reads is as a white mark on the dark pill, which is what
-   the brightness filter makes of it. */
+   square icon. On a dark pill the only way it reads is as a white mark, which is what the brightness
+   filter makes of it; the name it replaces would have said the same thing twice. */
 .platform img {
   width: auto;
-  max-width: 84px;
-  height: 24px;
+  max-width: 132px;
+  height: 30px;
   flex: none;
   object-fit: contain;
   filter: brightness(0) invert(1);
-  opacity: 0.8;
+  opacity: 0.82;
 }
 
 .platform.active img {

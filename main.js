@@ -517,7 +517,8 @@ function runSmoke() {
       rendered = await window.webContents.executeJavaScript(
         `({
           padLabel: document.getElementById('pad').textContent,
-          platforms: [...document.querySelectorAll('.platform')].map((chip) => chip.textContent.trim()),
+          platforms: [...document.querySelectorAll('.platform')].map((chip) => chip.getAttribute('aria-label') || chip.textContent.trim()),
+          platformMarkWidths: [...document.querySelectorAll('.platform img')].map((image) => Math.round(image.getBoundingClientRect().width)),
           games: document.querySelectorAll('.game').length,
           platformArt: document.querySelectorAll('.platform img').length,
           indexKeys: document.querySelectorAll('.game-index .index-key').length,

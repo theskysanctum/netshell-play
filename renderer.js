@@ -134,14 +134,19 @@ function renderPlatforms() {
     chip.setAttribute('role', 'tab')
     chip.setAttribute('aria-selected', String(index === platformIndex))
     chip.classList.toggle('active', index === platformIndex)
-    // RGSX's own platform picture, when it has downloaded one for this folder.
+    // The platform's mark instead of its name: RGSX downloads the console's logo for the folder, and
+    // at couch distance a wordmark reads faster than a sentence. The name stays as the tab's label
+    // for anything that has to say it in words, and as the fallback for a platform with no artwork.
+    chip.title = entry.name
+    chip.setAttribute('aria-label', entry.name)
     if (entry.art) {
       const image = document.createElement('img')
       image.alt = ''
       image.src = entry.art
       chip.append(image)
+    } else {
+      chip.append(document.createTextNode(entry.name))
     }
-    chip.append(document.createTextNode(entry.name))
     const n = document.createElement('span')
     n.className = 'n'
     n.textContent = String(entry.games.length)

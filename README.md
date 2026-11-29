@@ -79,9 +79,10 @@ it reads as quiet rather than disabled at ten feet. The shelf is sized the same 
 titles, 16px chips and hints — and its left rail is 0-9 and A-Z in two columns of eighteen: Left
 walks into it, up and down pick a letter, A jumps the list to the first title under it and Right or B
 walks back out. The platform chips carry the artwork RGSX downloaded for that folder (its
-`catalog.json` names each platform's `artwork/<id>.png`), drawn as a white brand mark beside the
-name: those files are the console's logo, wide and on white, so a chip keeps the name readable and
-uses the logo as the mark. A d-pad press scrolls the list and the platform
+`catalog.json` names each platform's `artwork/<id>.png`). Those files are the console's logo, wide and
+on white, so a chip is the white mark itself at 30px and drops the name it would otherwise repeat;
+the name stays as the tab's label and tooltip, and as the chip's text where a platform has no
+artwork. A d-pad press scrolls the list and the platform
 strip in place, never the window under them. When it has to scroll, it scrolls one centred
 column instead of stretching rows from edge to edge. When the five sections do not fit — a long platform list, a
 window narrower than 1536, a short screen — the two columns fold into one so that order is also the
