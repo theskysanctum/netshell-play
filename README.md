@@ -72,7 +72,10 @@ field, and `Esc` leaves it rather than closing the screen.
 
 The screen is the pad's: focus is the pointer, the d-pad moves it control by control in the order the
 sections are read, and the body scrolls to keep the focused control on screen — the pad has no scroll
-gesture, so nothing may depend on one. When the five sections do not fit — a long platform list, a
+gesture, so nothing may depend on one. It is also sized for the sofa rather than the desk: a platform
+name is 21px, a button's label 15–18px, nothing is smaller than 16px, and the dim grey is lifted so
+it reads as quiet rather than disabled at ten feet. When it has to scroll, it scrolls one centred
+column instead of stretching rows from edge to edge. When the five sections do not fit — a long platform list, a
 window narrower than 1536, a short screen — the two columns fold into one so that order is also the
 page order, and a list is walked downwards instead of jumping back to the top of a second column.
 
