@@ -82,6 +82,7 @@ body::before {
   align-items: center;
   justify-content: space-between;
   gap: 28px;
+  min-width: 0;
 }
 
 .mark {
@@ -122,6 +123,10 @@ body::before {
 .platforms {
   display: flex;
   flex: 1;
+  /* Without this the ribbon's min-content — every chip at once — became the page's minimum width,
+     and eleven platforms pushed the shelf 400px past the right edge of the window. It scrolls
+     instead. */
+  min-width: 0;
   gap: 8px;
   overflow-x: auto;
   padding: 4px 2px;
@@ -180,6 +185,7 @@ body::before {
   grid-template-columns: minmax(360px, 40%) 1fr;
   gap: 30px;
   min-height: 0;
+  min-width: 0;
 }
 
 .shelf {
@@ -397,6 +403,33 @@ body::before {
 .hints .icon {
   font-size: 16px;
   vertical-align: -3px;
+}
+
+/* A, B and Start are three different buttons, so they get three different marks rather than one
+   gamepad glyph three times. */
+.pad-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin: 0 4px 0 2px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 999px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: -4px;
+}
+
+.pad-key.wide {
+  padding: 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 kbd {

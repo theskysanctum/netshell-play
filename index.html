@@ -51,9 +51,9 @@
     <footer class="hints">
       <span><kbd>←</kbd><kbd>→</kbd> Platform</span>
       <span><kbd>↑</kbd><kbd>↓</kbd> Game</span>
-      <span><kbd>Enter</kbd> / <span class="icon" aria-hidden="true">gamepad</span> A Play</span>
-      <span><kbd>Esc</kbd> / <span class="icon" aria-hidden="true">gamepad</span> B Back</span>
-      <span><kbd>M</kbd> / <span class="icon" aria-hidden="true">gamepad</span> Start Manage</span>
+      <span><kbd>Enter</kbd> / <span class="pad-key">A</span> Play</span>
+      <span><kbd>Esc</kbd> / <span class="pad-key">B</span> Back</span>
+      <span><kbd>M</kbd> / <span class="pad-key wide">Start</span> Manage</span>
       <span id="pad" class="pad"></span>
     </footer>
 
@@ -79,6 +79,7 @@
           </div>
           <div class="manage-actions">
             <button id="manage-create-folders" class="manage-button" type="button">Create platform folders</button>
+            <button id="manage-rescan" class="manage-button" type="button">Rescan</button>
             <span id="manage-folders-hint" class="manage-hint"></span>
           </div>
         </section>
@@ -124,7 +125,6 @@
 
       <div class="manage-foot">
         <span class="manage-foot-hint">D-pad or arrows move · A or Enter chooses</span>
-        <button id="manage-rescan" class="manage-button" type="button">Rescan</button>
         <button id="manage-close" class="manage-button primary" type="button">Back to the shelf</button>
       </div>
     </section>
