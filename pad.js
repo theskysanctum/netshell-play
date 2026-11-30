@@ -288,6 +288,9 @@ function input() {
     return {
       name: feedSample.name || 'Controller',
       source: 'launcher',
+      // The launcher says when a game or an emulator it started has taken the pad. Those samples are
+      // that game's input as well, so they must not steer this frontend behind it.
+      owner: Boolean(feedSample.owner),
       ...fromButtons(feedSample.buttons || [], feedSample.axes || []),
     }
   }
@@ -298,10 +301,11 @@ function input() {
 function tick(handler) {
   const now = Date.now()
   const current = input()
-  // A game started from here keeps the pad, and this window sits behind it still being fed every
-  // sample: the state below is followed either way, so the first press after coming back to the
-  // front is not a stale edge, but nothing is acted on while another window has the focus.
-  const send = awake() ? handler : null
+  // Two things stand the pad down: the launcher saying a game owns it (the frontend sits behind an
+  // emulator with the same samples arriving), and this window not being the one in front. The state
+  // below is followed either way, so the first press after coming back is not a stale edge.
+  const owned = Boolean(current && current.owner)
+  const send = owned || !awake() ? null : handler
   // The footer follows the pad as it comes and goes, rather than on the page's own slow poll.
   if ((current ? current.name : '') !== reported) {
     reported = current ? current.name : ''
@@ -345,8 +349,9 @@ function tick(handler) {
  *   menu    Start
  *   shoulder  L1 (left) or R1 (right): the platform axis
  *
- * The second argument says whether anyone is looking at this window: an emulator started from the
- * launcher sits over it and reads the same pad, so events are held back while it is in front.
+ * Navigation is held back while the launcher's feed says a pad owner has the controller — a game or
+ * an emulator started from here — and the second argument adds this window's own focus, for the case
+ * where nothing is playing but the frontend has been left behind another window.
  */
 function start(onEvent, isActive) {
   const handler = typeof onEvent === 'function' ? onEvent : () => {}
