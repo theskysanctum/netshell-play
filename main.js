@@ -564,7 +564,14 @@ function registerHandlers() {
     fs.mkdirSync(romsRoot, { recursive: true })
     fs.mkdirSync(biosRoot, { recursive: true })
 
-    const results = core.wiring.wireAll({ biosRoot, romsRoot, emulators: detectedEmulators() })
+    // The pad is named for emulators whose controller handler depends on it, so wiring picks the
+    // handler for the controller that is actually connected rather than assuming one.
+    const results = core.wiring.wireAll({
+      biosRoot,
+      romsRoot,
+      emulators: detectedEmulators(),
+      padName: (pad.read() || {}).name || '',
+    })
     return { results, summary: summarize(results) }
   })
 
