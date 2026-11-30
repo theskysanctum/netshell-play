@@ -739,8 +739,9 @@ function runSmoke() {
 
 app.whenReady().then(() => {
   // Started in both modes: the feed is what navigation reads, so the smoke check has to exercise
-  // the same path a visible window does.
-  pad.start(forward)
+  // the same path a visible window does. Navigation is only acted on while this window is the one in
+  // front: a game launched from here keeps the pad, and the frontend must not move behind it.
+  pad.start(forward, () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()))
   if (SMOKE) {
     runSmoke()
     return

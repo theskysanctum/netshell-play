@@ -76,6 +76,8 @@ let closed = false // SDL was shut down, so load() must not hand out a dead tabl
 let held = { direction: '', since: 0, last: 0 }
 let pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
 let reported = '' // the pad name the page was last told about, so the footer does not wait 5 s
+// Whether this window is the one in front, asked by the tick: a game it started has the pad instead.
+let awake = () => true
 
 //
 // The launcher's feed
@@ -296,10 +298,14 @@ function input() {
 function tick(handler) {
   const now = Date.now()
   const current = input()
+  // A game started from here keeps the pad, and this window sits behind it still being fed every
+  // sample: the state below is followed either way, so the first press after coming back to the
+  // front is not a stale edge, but nothing is acted on while another window has the focus.
+  const send = awake() ? handler : null
   // The footer follows the pad as it comes and goes, rather than on the page's own slow poll.
   if ((current ? current.name : '') !== reported) {
     reported = current ? current.name : ''
-    handler({ type: 'pad', name: reported })
+    if (send) send({ type: 'pad', name: reported })
   }
   if (!current) {
     held = { direction: '', since: 0, last: 0 }
@@ -309,18 +315,18 @@ function tick(handler) {
   const direction = current.direction
   if (direction !== held.direction) {
     held = { direction, since: now, last: now }
-    if (direction) handler({ type: 'nav', direction })
+    if (direction && send) send({ type: 'nav', direction })
   } else if (direction && now - held.since >= FIRST_REPEAT_MS && now - held.last >= REPEAT_MS) {
     held.last = now
-    handler({ type: 'nav', direction })
+    if (send) send({ type: 'nav', direction })
   }
   // Edges, not levels: a sample arrives every 33 ms and holding A must not launch a game 30 times
   // a second.
-  if (current.confirm && !pressed.confirm) handler({ type: 'confirm' })
-  if (current.back && !pressed.back) handler({ type: 'back' })
-  if (current.menu && !pressed.menu) handler({ type: 'menu' })
-  if (current.previous && !pressed.previous) handler({ type: 'shoulder', direction: 'left' })
-  if (current.next && !pressed.next) handler({ type: 'shoulder', direction: 'right' })
+  if (current.confirm && !pressed.confirm && send) send({ type: 'confirm' })
+  if (current.back && !pressed.back && send) send({ type: 'back' })
+  if (current.menu && !pressed.menu && send) send({ type: 'menu' })
+  if (current.previous && !pressed.previous && send) send({ type: 'shoulder', direction: 'left' })
+  if (current.next && !pressed.next && send) send({ type: 'shoulder', direction: 'right' })
   pressed = {
     confirm: current.confirm,
     back: current.back,
@@ -338,9 +344,13 @@ function tick(handler) {
  *   back    B or Back
  *   menu    Start
  *   shoulder  L1 (left) or R1 (right): the platform axis
+ *
+ * The second argument says whether anyone is looking at this window: an emulator started from the
+ * launcher sits over it and reads the same pad, so events are held back while it is in front.
  */
-function start(onEvent) {
+function start(onEvent, isActive) {
   const handler = typeof onEvent === 'function' ? onEvent : () => {}
+  awake = typeof isActive === 'function' ? isActive : () => true
   if (timer) return { running: true }
   stopped = false
   connect()
