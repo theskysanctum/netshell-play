@@ -62,7 +62,12 @@ pad through koffi, and without it the program will not start.
 | Close Manage, or back to NetShell | B or Back | `Esc` |
 
 Start opens a small card over the shelf rather than dropping straight into Manage: **Resume**,
-**Manage the library**, **Exit to NetShell**. Exit closes Play and leaves you at the shell.
+**Manage the library**, **Exit to NetShell**. Exit closes Play and leaves you at the shell, and it is
+the only way out: the window has no frame, `Alt`+`F4` and any other request to close it are turned
+down, and a renderer that has crashed takes the window down itself rather than leaving no menu to
+leave by. Windows signing out is allowed through as well. While Play is up, NetShell's bar stays
+down and its Windows-key launcher does not come up over the shelf, so the start menu is also the
+only door back to the shell.
 
 Platforms wire themselves. `data/batocera-systems.json` is Batocera's own `es_systems.yml` (branch 39)
 turned into a table by `tools/build-batocera-table.js`: for each platform, the emulators Batocera lists

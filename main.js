@@ -14,7 +14,7 @@
 // machine that was wired before the merge opens its platforms in the same emulators, with nothing to
 // set up again.
 
-const { app, BrowserWindow, dialog, ipcMain } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, powerMonitor } = require('electron')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -52,6 +52,17 @@ const STANDALONE_IDS = {
 }
 
 const SMOKE = process.argv.includes('--smoke')
+
+// Exit in the start menu is the one way out of the frontend. The window has no frame, Alt+F4 and any
+// other request to close it are turned down, and the menu's own row is what lets the quit through —
+// so nothing leaves the shelf by accident, and nothing else can put NetShell's bar or launcher back
+// on the screen while a library is open in front of it.
+let quitting = false
+
+function quitNow() {
+  quitting = true
+  app.quit()
+}
 
 app.setName('NetShell Play')
 
@@ -489,8 +500,9 @@ function registerHandlers() {
     }
   })
   ipcMain.handle('play:launch', (_event, slug, romPath) => launch(String(slug || ''), String(romPath || '')))
+  // The start menu's Exit row, and the only caller of this: it is the way out.
   ipcMain.handle('play:close', () => {
-    app.quit()
+    quitNow()
     return { ok: true }
   })
 
@@ -638,6 +650,14 @@ function createWindow({ show = true } = {}) {
   mainWindow.once('ready-to-show', () => {
     if (show) mainWindow.show()
   })
+  // Alt+F4, a taskbar's close and anything else that asks for the window to go are turned down:
+  // Exit in the start menu is the only way out, and it sets the flag this checks first.
+  mainWindow.on('close', (event) => {
+    if (!quitting) event.preventDefault()
+  })
+  // A renderer that has crashed has no start menu to leave by, so a gone page is the one time the
+  // rest of the program takes the window down itself.
+  mainWindow.webContents.on('render-process-gone', () => quitNow())
   mainWindow.on('closed', () => {
     mainWindow = null
   })
@@ -725,6 +745,16 @@ function runSmoke() {
     }
     // The start menu is opened the way the pad opens it — Start arrives as the same key event the
     // renderer's own handler reads — so the rows, the focus and the way out are all exercised.
+    // The window cannot be closed from outside: a close asked for here is turned down, and the
+    // flag the Exit row sets is what lets the real one (and the end of this run) through.
+    let closeBlocked = false
+    try {
+      window.close()
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      closeBlocked = !window.isDestroyed()
+    } catch (error) {
+      errors.push(`close: ${String((error && error.message) || error)}`)
+    }
     let startMenu = null
     try {
       startMenu = await window.webContents.executeJavaScript(
@@ -772,17 +802,23 @@ function runSmoke() {
         coreVersion: state.coreVersion,
         romsRoot: state.romsRoot,
         manage,
+        closeBlocked,
         startMenu,
         pad: sample,
         rendered,
         errors,
       })}\n`,
     )
-    app.quit()
+    quitNow()
   })
 }
 
 app.whenReady().then(() => {
+  // Windows signing out is not a quit the menu asked for, so it goes through: a session that could
+  // not end would hold the sign-out at the frontend's window.
+  powerMonitor.on('shutdown', () => {
+    quitting = true
+  })
   // Started in both modes: the feed is what navigation reads, so the smoke check has to exercise
   // the same path a visible window does. The feed itself says when a game it started has the pad, so
   // nothing here watches this window's focus: that went to overlays and left navigation dead.
