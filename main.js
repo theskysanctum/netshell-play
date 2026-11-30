@@ -161,10 +161,11 @@ function batoceraLaunch(slug, found) {
     if (entry.emulator === 'libretro') {
       if (!retroArch) continue
       for (const name of entry.cores) {
-        if (!retroCores.hasCore(retroArch, name)) continue
+        const file = retroCores.findCore(retroArch, name)
+        if (file === null) continue
         return {
           emulatorPath: retroArch.exePath,
-          argumentTemplate: `-L "${retroCores.corePath(retroArch, name)}" "{rom}"`,
+          argumentTemplate: `-L "${file}" "{rom}"`,
           name: 'RetroArch',
           core: name,
         }
@@ -187,6 +188,8 @@ function batoceraLaunch(slug, found) {
   if (retroArch) {
     for (const entry of entries) {
       if (entry.emulator !== 'libretro' || entry.cores.length === 0) continue
+      // Batocera's first choice may not be published for Windows at all (pocketsnes is not), so the
+      // whole list travels with the answer and Play moves down it until a core lands.
       const name = entry.cores[0]
       return {
         emulatorPath: retroArch.exePath,
@@ -194,6 +197,7 @@ function batoceraLaunch(slug, found) {
         name: 'RetroArch',
         core: name,
         pending: name,
+        pendingList: [...entry.cores],
       }
     }
   }
@@ -405,7 +409,19 @@ async function launch(slug, romPath) {
   const manual = currentRegistry().for(slug)
   const automatic = manual === null ? batoceraLaunch(slug, found) : null
   if (automatic !== null && automatic.pending) {
-    await retroCores.ensureCore(found.find((emulator) => emulator.id === 'retroarch'), automatic.pending)
+    const retroArch = found.find((emulator) => emulator.id === 'retroarch') || null
+    const wanted = automatic.pendingList && automatic.pendingList.length > 0 ? automatic.pendingList : [automatic.pending]
+    const failures = []
+    for (const name of wanted) {
+      try {
+        await retroCores.ensureCore(retroArch, name)
+        failures.length = 0
+        break
+      } catch (error) {
+        failures.push((error && error.message) || String(error))
+      }
+    }
+    if (failures.length > 0) throw new Error(failures[failures.length - 1])
   }
   return core.library.launch({
     romsRoot: rootFor(romPath),

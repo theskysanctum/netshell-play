@@ -18,21 +18,56 @@ const BUILD = 'https://buildbot.libretro.com/nightly/windows/x86_64/latest'
 const REDIRECTS = 4
 const TIMEOUT_MS = 120000
 
-function coreFile(core) {
-  return `${core}_libretro.dll`
+// Buildbot's file names do not always match the core names in Batocera's table: Batocera writes
+// `genesisplusgx` and `mupen64plus-next`, while the Windows builds are `genesis_plus_gx` and
+// `mupen64plus_next`. Each candidate is tried in order and the first that exists — or downloads — is
+// the one used, so a core named either way keeps working.
+const RENAMED = {
+  genesisplusgx: 'genesis_plus_gx',
+  'mupen64plus-next': 'mupen64plus_next',
+  'mame2003-plus': 'mame2003_plus',
+  'mame2010-plus': 'mame2010_plus',
 }
 
+function coreFile(name) {
+  return `${name}_libretro.dll`
+}
+
+/** Every buildbot-style name this core might be published under, most likely first. */
+function names(core) {
+  const list = []
+  const add = (name) => {
+    if (typeof name === 'string' && name.length > 0 && !list.includes(name)) list.push(name)
+  }
+  add(RENAMED[String(core).toLowerCase()])
+  add(core)
+  if (core.includes('-')) add(core.replace(/-/g, '_'))
+  if (core.includes('_')) add(core.replace(/_/g, '-'))
+  return list
+}
+
+/** Where the core will be written: the first candidate's file name. */
 function corePath(retroArch, core) {
-  return path.join(retroArch.installDir, 'cores', coreFile(core))
+  return path.join(retroArch.installDir, 'cores', coreFile(names(core)[0]))
+}
+
+/** The core's file in that RetroArch, under any of its names, or null when it is not there. */
+function findCore(retroArch, core) {
+  if (!retroArch) return null
+  for (const name of names(core)) {
+    const file = path.join(retroArch.installDir, 'cores', coreFile(name))
+    try {
+      const stat = fs.statSync(file)
+      if (stat.isFile() && stat.size > 0) return file
+    } catch {
+      // not this name; try the next
+    }
+  }
+  return null
 }
 
 function hasCore(retroArch, core) {
-  try {
-    const stat = fs.statSync(corePath(retroArch, core))
-    return stat.isFile() && stat.size > 0
-  } catch {
-    return false
-  }
+  return findCore(retroArch, core) !== null
 }
 
 /**
@@ -103,28 +138,35 @@ function download(url, redirects = REDIRECTS) {
 /** Makes sure that core is in that RetroArch's cores folder, downloading it only when it is missing. */
 async function ensureCore(retroArch, core) {
   if (!retroArch || !core) throw new Error('There is no RetroArch to put a core in.')
-  const target = corePath(retroArch, core)
-  if (hasCore(retroArch, core)) return target
+  const present = findCore(retroArch, core)
+  if (present !== null) return present
 
-  let archive
-  try {
-    archive = await download(`${BUILD}/${coreFile(core)}.zip`)
-  } catch (error) {
-    throw new Error(`The ${core} core could not be downloaded: ${(error && error.message) || error}`)
+  const failures = []
+  for (const name of names(core)) {
+    let archive
+    try {
+      archive = await download(`${BUILD}/${coreFile(name)}.zip`)
+    } catch (error) {
+      failures.push(`${name}: ${(error && error.message) || error}`)
+      continue
+    }
+
+    let dll
+    try {
+      dll = dllFromZip(archive)
+    } catch (error) {
+      throw new Error(`The ${name} core archive could not be read: ${(error && error.message) || error}`)
+    }
+
+    const target = path.join(retroArch.installDir, 'cores', coreFile(name))
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    const partial = `${target}.part`
+    fs.writeFileSync(partial, dll)
+    fs.renameSync(partial, target)
+    return target
   }
 
-  let dll
-  try {
-    dll = dllFromZip(archive)
-  } catch (error) {
-    throw new Error(`The ${core} core archive could not be read: ${(error && error.message) || error}`)
-  }
-
-  fs.mkdirSync(path.dirname(target), { recursive: true })
-  const partial = `${target}.part`
-  fs.writeFileSync(partial, dll)
-  fs.renameSync(partial, target)
-  return target
+  throw new Error(`The ${core} core could not be downloaded (${failures.join('; ')}).`)
 }
 
-module.exports = { BUILD, coreFile, corePath, hasCore, ensureCore, download, dllFromZip }
+module.exports = { BUILD, coreFile, corePath, names, findCore, hasCore, ensureCore, download, dllFromZip }

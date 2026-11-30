@@ -64,7 +64,11 @@ already installed here — a libretro core that is on disk, or a standalone this
 picks up the core `RetroArch` needs on its own. When nothing for that platform is installed yet, the
 core Batocera names first is fetched from libretro's buildbot into RetroArch's `cores` folder the first
 time one of its games is played, so a fresh machine plays on the first press of Play rather than
-opening a dialog. The per-platform **Change…** in Manage is now an override for the odd case, not a
+opening a dialog. A RetroArch installed from NetShell Store arrives with the buildbot's all-cores
+archive already unpacked beside it, so only a core that archive does not carry is fetched later.
+Batocera's own names for a core are matched to the names Windows publishes it under
+(`genesisplusgx` is `genesis_plus_gx`), and when Windows has no build of the core Batocera lists
+first (`pocketsnes`), Play moves down its list to the next one. The per-platform **Change…** in Manage is now an override for the odd case, not a
 step in setting the library up.
 
 Manage is the whole subsystem in five sections:
