@@ -176,9 +176,11 @@ function batoceraLaunch(slug, found) {
     const id = STANDALONE_IDS[entry.emulator]
     const installed = id === undefined ? null : found.find((emulator) => emulator.id === id)
     if (installed) {
+      // The emulator's own fullscreen/launch flags, not a bare ROM path: a standalone that opens
+      // windowed on a TV has not really been set up.
       return {
         emulatorPath: installed.exePath,
-        argumentTemplate: '"{rom}"',
+        argumentTemplate: installed.argumentTemplate || core.wiring.launchTemplate(installed.exePath) || '"{rom}"',
         name: installed.name,
         core: (entry.cores || [])[0] || '',
       }

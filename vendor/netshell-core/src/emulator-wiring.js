@@ -19,6 +19,57 @@ const path = require('node:path')
 
 const configFile = require('./config-file')
 const platforms = require('./platforms')
+const { DEFAULT_ARGUMENT_TEMPLATE } = require('./emulator-config')
+
+/**
+ * The launch configuration each recognized emulator gets: a flag that starts it full screen, or
+ * straight into the game, instead of leaving the TV looking at a window or a menu.
+ *
+ * This is the table GridShell kept on each platform row, brought over unchanged, including the
+ * ones deliberately left out: DuckStation and RetroArch already open full screen from their own
+ * config (and RetroArch's template is core-driven), and Mini vMac has no command-line fullscreen
+ * flag at all - inventing one that does not exist is worse than leaving it alone.
+ *
+ * Matched by substring because release builds vary ("PPSSPPWindows64.exe", "Cemu_1.2.3.exe");
+ * first match wins. Rows in EMULATORS carry their own `argumentTemplate`, so this list only fills in
+ * the other emulators - anything else installed here still launches with just the ROM path.
+ */
+const KNOWN_LAUNCH_TEMPLATES = [
+  { exeContains: 'dolphin', argumentTemplate: '-b -e "{rom}" -C Dolphin.Display.Fullscreen=True' },
+  { exeContains: 'pcsx2', argumentTemplate: '-fullscreen "{rom}"' },
+  { exeContains: 'rpcs3', argumentTemplate: '--no-gui --fullscreen "{rom}"' },
+  { exeContains: 'shadps4', argumentTemplate: '--fullscreen true "{rom}"' },
+  { exeContains: 'cemu', argumentTemplate: '-f -g "{rom}"' },
+  { exeContains: 'vita3k', argumentTemplate: '--fullscreen "{rom}"' },
+  { exeContains: 'xemu', argumentTemplate: '-full-screen -dvd_path "{rom}"' },
+  { exeContains: 'xenia', argumentTemplate: '--fullscreen=true "{rom}"' },
+  { exeContains: 'ruffle', argumentTemplate: '--fullscreen --scale=show-all --force-scale "{rom}"' },
+  { exeContains: 'azahar', argumentTemplate: '-f "{rom}"' },
+  { exeContains: 'melonds', argumentTemplate: '-f "{rom}"' },
+  { exeContains: 'ppsspp', argumentTemplate: '--fullscreen "{rom}"' },
+  { exeContains: 'mame', argumentTemplate: '-nowindow "{rom}"' },
+  { exeContains: 'supermodel', argumentTemplate: '"{rom}" -fullscreen' },
+  { exeContains: 'vpinballx', argumentTemplate: '-Play "{rom}"' },
+]
+
+/**
+ * The template to launch this exe with, given the one already configured.
+ *
+ * A template that has been set to anything but the untouched default is the user's own and is
+ * returned unchanged - same rule GridShell's platform rows used, so choosing an emulator never
+ * silently rewrites a launch line someone wrote on purpose.
+ */
+function launchTemplate(exePath, current = null) {
+  if (typeof current === 'string' && current.length > 0 && current !== DEFAULT_ARGUMENT_TEMPLATE) return current
+
+  const name = path.basename(String(exePath || '')).toLowerCase()
+  if (name.length > 0) {
+    const known = KNOWN_LAUNCH_TEMPLATES.find((entry) => name.includes(entry.exeContains))
+    if (known !== undefined) return known.argumentTemplate
+  }
+
+  return typeof current === 'string' && current.length > 0 ? current : null
+}
 
 const EMULATORS = [
   {
@@ -34,6 +85,7 @@ const EMULATORS = [
     name: 'PCSX2',
     exeNames: ['pcsx2-qt.exe', 'pcsx2.exe'],
     dirNames: ['PCSX2'],
+    argumentTemplate: '-fullscreen "{rom}"',
     bios: true,
     achievements: true,
   },
@@ -50,6 +102,7 @@ const EMULATORS = [
     name: 'melonDS',
     exeNames: ['melonDS.exe'],
     dirNames: ['melonDS'],
+    argumentTemplate: '-f "{rom}"',
     bios: true,
     achievements: false,
   },
@@ -58,6 +111,7 @@ const EMULATORS = [
     name: 'MAME',
     exeNames: ['mame.exe'],
     dirNames: ['mame', 'MAME'],
+    argumentTemplate: '-nowindow "{rom}"',
     bios: true,
     achievements: false,
   },
@@ -66,6 +120,7 @@ const EMULATORS = [
     name: 'Dolphin',
     exeNames: ['Dolphin.exe'],
     dirNames: ['Dolphin-x64', 'Dolphin'],
+    argumentTemplate: '-b -e "{rom}" -C Dolphin.Display.Fullscreen=True',
     bios: false,
     achievements: true,
   },
@@ -178,6 +233,8 @@ function describe(definition, exePath) {
     installDir: path.dirname(exePath),
     bios: definition.bios,
     achievements: definition.achievements,
+    // What to launch it with: the emulator's own entry, or the known table by exe name.
+    argumentTemplate: definition.argumentTemplate || launchTemplate(exePath),
   }
 }
 
@@ -396,6 +453,8 @@ function romFolders(romsRoot) {
 
 module.exports = {
   EMULATORS,
+  KNOWN_LAUNCH_TEMPLATES,
+  launchTemplate,
   detectEmulators,
   capabilityFor,
   wireBios,

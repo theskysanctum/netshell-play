@@ -71,6 +71,12 @@ Batocera's own names for a core are matched to the names Windows publishes it un
 first (`pocketsnes`), Play moves down its list to the next one. The per-platform **Change…** in Manage is now an override for the odd case, not a
 step in setting the library up.
 
+A standalone emulator is launched the way GridShell launched it, not with a bare ROM path: PCSX2 gets
+`-fullscreen`, Dolphin `-b -e … -C Dolphin.Display.Fullscreen=True`, MAME `-nowindow`, melonDS `-f`,
+and the same table covers the emulators outside the detected list (PPSSPP, RPCS3, Cemu, xemu, Xenia,
+shadPS4, Azahar, Vita3K, Supermodel, Ruffle, Visual Pinball) when one of them is chosen for a
+platform by hand. A template edited by hand is never replaced — only the untouched default is.
+
 Manage is the whole subsystem in five sections:
 
 | Section | What it does |
