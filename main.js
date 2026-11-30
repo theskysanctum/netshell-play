@@ -585,9 +585,14 @@ function registerHandlers() {
     return { results, summary: summarize(results) }
   })
 
+  // The family's API keys live in NetShell's profile (Settings → API is the only editor), so Play
+  // reads that one file instead of keeping a copy of the RetroAchievements key of its own.
+  ipcMain.handle('play:api-keys', () => core.apiKeys.get({ appDataDir: app.getPath('appData') }))
+
   ipcMain.handle('play:achievements', (_event, payload = {}) => {
-    const username = String(payload.username || '').trim()
-    const token = String(payload.token || '').trim()
+    const saved = core.apiKeys.get({ appDataDir: app.getPath('appData') }).retroachievements
+    const username = String(payload.username || saved.username || '').trim()
+    const token = String(payload.token || saved.key || '').trim()
     const emulators = detectedEmulators().filter((emulator) => emulator.achievements)
 
     const results = core.wiring.applyAchievements({ username, token, emulators })
@@ -718,6 +723,28 @@ function runSmoke() {
     } catch (error) {
       errors.push(`manage: ${error.message}`)
     }
+    // The start menu is opened the way the pad opens it — Start arrives as the same key event the
+    // renderer's own handler reads — so the rows, the focus and the way out are all exercised.
+    let startMenu = null
+    try {
+      startMenu = await window.webContents.executeJavaScript(
+        `(() => {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }))
+          const menu = document.getElementById('start-menu')
+          const rows = [...menu.querySelectorAll('.start-row')]
+          const read = {
+            shown: !menu.hidden,
+            rows: rows.map((row) => row.textContent.trim()),
+            focused: document.activeElement ? document.activeElement.className : '',
+          }
+          const resume = rows.find((row) => row.dataset.action === 'resume')
+          if (resume) resume.click()
+          return { ...read, closed: document.getElementById('start-menu').hidden, backOnShelf: document.getElementById('play') !== null }
+        })()`,
+      )
+    } catch (error) {
+      errors.push(`start menu: ${error.message}`)
+    }
     let sample = null
     try {
       sample = pad.read()
@@ -745,6 +772,7 @@ function runSmoke() {
         coreVersion: state.coreVersion,
         romsRoot: state.romsRoot,
         manage,
+        startMenu,
         pad: sample,
         rendered,
         errors,

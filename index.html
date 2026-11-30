@@ -55,9 +55,19 @@
       <span><kbd>←</kbd> Letters</span>
       <span><kbd>Enter</kbd> / <span class="pad-key">A</span> Play</span>
       <span><kbd>Esc</kbd> / <span class="pad-key">B</span> Back</span>
-      <span><kbd>M</kbd> / <span class="pad-key wide">Start</span> Manage</span>
+      <span><kbd>M</kbd> / <span class="pad-key wide">Start</span> Menu</span>
       <span id="pad" class="pad"></span>
     </footer>
+
+    <section id="start-menu" class="start-menu" aria-label="Play menu" hidden>
+      <div class="start-card" role="menu" aria-label="Play menu">
+        <h2 class="start-title">NetShell <strong>Play</strong></h2>
+        <button class="start-row" type="button" data-action="resume">Resume</button>
+        <button class="start-row" type="button" data-action="manage">Manage the library</button>
+        <button class="start-row" type="button" data-action="exit">Exit to NetShell</button>
+        <p class="start-note">A or Enter chooses · B or Esc closes</p>
+      </div>
+    </section>
 
     <section id="manage" class="manage" aria-label="Library settings" hidden>
       <div class="manage-head">
@@ -107,7 +117,10 @@
 
         <section class="manage-section">
           <h3>RetroAchievements</h3>
-          <p class="manage-hint">Applied to RetroArch, Dolphin and PCSX2. The token is used once and never saved.</p>
+          <p class="manage-hint">
+            Applied to RetroArch, Dolphin and PCSX2. The username and key are the ones saved in
+            NetShell Settings → API, so they are typed once for the whole family.
+          </p>
           <form id="manage-achievements" class="manage-form">
             <input id="manage-ra-user" autocomplete="off" spellcheck="false" placeholder="Username" />
             <input id="manage-ra-token" type="password" autocomplete="off" placeholder="API token" />

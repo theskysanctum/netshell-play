@@ -39,6 +39,7 @@ const manageRescanButton = document.getElementById('manage-rescan')
 const manageRootButton = document.getElementById('manage-root-pick')
 const manageBiosButton = document.getElementById('manage-bios-pick')
 const manageCreateFoldersButton = document.getElementById('manage-create-folders')
+const startMenuEl = document.getElementById('start-menu')
 const manageFoldersHintEl = document.getElementById('manage-folders-hint')
 const manageWireButton = document.getElementById('manage-wire')
 const manageWireHintEl = document.getElementById('manage-wire-hint')
@@ -53,6 +54,8 @@ let platformIndex = 0
 let gameIndex = 0
 let busy = false
 let managing = false
+// The start menu is its own small place over the shelf: Resume, Manage, Exit.
+let startMenuOpen = false
 
 // The shelf's left rail: 0-9 and A-Z, cut the way a record bin or a channel list is. It is the way
 // into a 500-game platform without holding Down for a minute, and it replaces the initials that used
@@ -792,6 +795,7 @@ function openManage() {
   if (first) first.focus({ preventScroll: true })
   const found = (state.emulators || []).length
   if (manageLogEl.children.length === 0) logLine(`${found} emulator${found === 1 ? '' : 's'} detected.`)
+  showShellKeys()
 }
 
 function closeManage() {
@@ -800,6 +804,67 @@ function closeManage() {
   manageEl.hidden = true
   document.body.classList.remove('managing')
   playButton.focus()
+}
+
+// ---- the start menu ----------------------------------------------------------------------------
+
+function startRows() {
+  return [...startMenuEl.querySelectorAll('.start-row')]
+}
+
+function openStartMenu() {
+  if (startMenuOpen) return
+  startMenuOpen = true
+  startMenuEl.hidden = false
+  const rows = startRows()
+  if (rows[0]) rows[0].focus({ preventScroll: true })
+}
+
+function closeStartMenu(restoreFocus = true) {
+  if (!startMenuOpen) return
+  startMenuOpen = false
+  startMenuEl.hidden = true
+  if (restoreFocus) playButton.focus({ preventScroll: true })
+}
+
+function toggleStartMenu() {
+  if (startMenuOpen) closeStartMenu()
+  else openStartMenu()
+}
+
+/** One row up or down, wrapping at both ends, from wherever the focus is. */
+function moveStartFocus(step) {
+  const rows = startRows()
+  if (rows.length === 0) return
+  const at = rows.indexOf(document.activeElement)
+  const next = at < 0 ? 0 : (at + step + rows.length) % rows.length
+  rows[next].focus({ preventScroll: true })
+}
+
+for (const row of startRows()) {
+  row.addEventListener('click', () => {
+    const action = row.dataset.action
+    // The menu is gone either way; Manage opens its own screen, Exit leaves for the launcher.
+    closeStartMenu(action === 'resume')
+    if (action === 'manage') openManage()
+    else if (action === 'exit' && api && typeof api.close === 'function') api.close()
+  })
+}
+
+// What Settings → API holds for RetroAchievements, shown here rather than asked for again.
+async function showShellKeys() {
+  if (!api || typeof api.apiKeys !== 'function') return
+  try {
+    const keys = await api.apiKeys()
+    const saved = (keys && keys.retroachievements) || {}
+    if (saved.username && document.activeElement !== manageRaUserEl) manageRaUserEl.value = saved.username
+    manageRaHintEl.textContent =
+      saved.username && saved.key
+        ? 'Using the username and key from NetShell Settings → API. Apply writes them to your emulators.'
+        : 'Saved in NetShell Settings → API. Find the key on retroachievements.org under Settings → Keys.'
+  } catch {
+    // The fields keep whatever is in them; Apply reports its own failure.
+  }
 }
 
 manageOpenButton.addEventListener('click', openManage)
@@ -871,8 +936,9 @@ manageAchievementsForm.addEventListener('submit', async (event) => {
   const username = manageRaUserEl.value.trim()
   const token = manageRaTokenEl.value.trim()
 
-  if (username.length === 0 || token.length === 0) {
-    manageRaHintEl.textContent = 'A username and token are both needed.'
+  // The key can come from Settings → API, so only a username has to be here.
+  if (username.length === 0) {
+    manageRaHintEl.textContent = 'A username is needed; the key can come from Settings → API.'
     return
   }
 
@@ -919,10 +985,19 @@ document.addEventListener('keydown', (event) => {
     if (key === 'Escape') event.target.blur()
     return
   }
+  if (startMenuOpen) {
+    // The menu is a place of its own: the arrows walk its rows, and Enter or Space is the row's own.
+    if (key === 'Escape' || key === 'm' || key === 'M') closeStartMenu()
+    else if (key === 'ArrowUp' || key === 'ArrowLeft') moveStartFocus(-1)
+    else if (key === 'ArrowDown' || key === 'ArrowRight') moveStartFocus(1)
+    else return
+    event.preventDefault()
+    return
+  }
   if (key === 'Escape') back()
   else if (key === 'm' || key === 'M') {
     if (managing) closeManage()
-    else openManage()
+    else toggleStartMenu()
   } else if (managing) {
     // The screen is a place, not an overlay over a list: nothing under it moves while it is open,
     // and the arrows walk the controls instead of the shelf behind them.
@@ -956,7 +1031,16 @@ if (api && typeof api.onInput === 'function') {
     }
     if (event.type === 'menu') {
       if (managing) closeManage()
-      else openManage()
+      else toggleStartMenu()
+      return
+    }
+    if (startMenuOpen) {
+      if (event.type === 'back') closeStartMenu()
+      else if (event.type === 'nav') moveStartFocus(event.direction === 'up' || event.direction === 'left' ? -1 : 1)
+      else if (event.type === 'confirm') {
+        const row = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.start-row') : null
+        if (row) row.click()
+      }
       return
     }
     if (event.type === 'back') {

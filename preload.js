@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('netshellPlay', {
   createFolders: () => ipcRenderer.invoke('play:create-folders'),
   wire: () => ipcRenderer.invoke('play:wire'),
   achievements: (payload) => ipcRenderer.invoke('play:achievements', payload),
+  apiKeys: () => ipcRenderer.invoke('play:api-keys'),
   close: () => ipcRenderer.invoke('play:close'),
   onInput: (callback) => ipcRenderer.on('play:input', (_event, payload) => callback(payload)),
 })
