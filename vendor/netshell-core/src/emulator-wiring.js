@@ -31,8 +31,8 @@ const { DEFAULT_ARGUMENT_TEMPLATE } = require('./emulator-config')
  * flag at all - inventing one that does not exist is worse than leaving it alone.
  *
  * Matched by substring because release builds vary ("PPSSPPWindows64.exe", "Cemu_1.2.3.exe");
- * first match wins. Rows in EMULATORS carry their own `argumentTemplate`, so this list only fills in
- * the other emulators - anything else installed here still launches with just the ROM path.
+ * first match wins. This is the one place a template lives: every row in EMULATORS takes its own
+ * from here, and anything else installed still launches with just the ROM path.
  */
 const KNOWN_LAUNCH_TEMPLATES = [
   { exeContains: 'dolphin', argumentTemplate: '-b -e "{rom}" -C Dolphin.Display.Fullscreen=True' },
@@ -85,7 +85,6 @@ const EMULATORS = [
     name: 'PCSX2',
     exeNames: ['pcsx2-qt.exe', 'pcsx2.exe'],
     dirNames: ['PCSX2'],
-    argumentTemplate: '-fullscreen "{rom}"',
     bios: true,
     achievements: true,
   },
@@ -102,7 +101,6 @@ const EMULATORS = [
     name: 'melonDS',
     exeNames: ['melonDS.exe'],
     dirNames: ['melonDS'],
-    argumentTemplate: '-f "{rom}"',
     bios: true,
     achievements: false,
   },
@@ -111,7 +109,6 @@ const EMULATORS = [
     name: 'MAME',
     exeNames: ['mame.exe'],
     dirNames: ['mame', 'MAME'],
-    argumentTemplate: '-nowindow "{rom}"',
     bios: true,
     achievements: false,
   },
@@ -120,9 +117,96 @@ const EMULATORS = [
     name: 'Dolphin',
     exeNames: ['Dolphin.exe'],
     dirNames: ['Dolphin-x64', 'Dolphin'],
-    argumentTemplate: '-b -e "{rom}" -C Dolphin.Display.Fullscreen=True',
     bios: false,
     achievements: true,
+  },
+  {
+    id: 'rpcs3',
+    name: 'RPCS3',
+    exeNames: ['rpcs3.exe'],
+    dirNames: ['RPCS3', 'rpcs3'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'shadps4',
+    name: 'shadPS4',
+    exeNames: ['shadPS4.exe', 'shadps4.exe'],
+    dirNames: ['shadPS4', 'shadps4'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'cemu',
+    name: 'Cemu',
+    exeNames: ['Cemu.exe', 'cemu.exe'],
+    dirNames: ['Cemu', 'cemu'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'vita3k',
+    name: 'Vita3K',
+    exeNames: ['Vita3K.exe', 'vita3k.exe'],
+    dirNames: ['Vita3K', 'vita3k'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'xemu',
+    name: 'xemu',
+    exeNames: ['xemu.exe'],
+    dirNames: ['xemu', 'Xemu'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'xenia',
+    name: 'Xenia',
+    exeNames: ['xenia.exe', 'xenia_canary.exe'],
+    dirNames: ['xenia', 'Xenia', 'xenia-canary'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'ruffle',
+    name: 'Ruffle',
+    exeNames: ['ruffle.exe'],
+    dirNames: ['ruffle', 'Ruffle'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'azahar',
+    name: 'Azahar',
+    exeNames: ['azahar.exe'],
+    dirNames: ['azahar', 'Azahar'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'ppsspp',
+    name: 'PPSSPP',
+    exeNames: ['PPSSPPWindows64.exe', 'PPSSPPWindows.exe', 'ppsspp.exe'],
+    dirNames: ['PPSSPP', 'ppsspp'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'supermodel',
+    name: 'Supermodel',
+    exeNames: ['Supermodel.exe', 'supermodel.exe'],
+    dirNames: ['Supermodel', 'supermodel'],
+    bios: false,
+    achievements: false,
+  },
+  {
+    id: 'vpinballx',
+    name: 'Visual Pinball',
+    exeNames: ['VPinballX.exe', 'VPinballX_GL.exe', 'VPinballX64.exe'],
+    dirNames: ['Visual Pinball', 'VPinballX', 'vpinball'],
+    bios: false,
+    achievements: false,
   },
 ]
 

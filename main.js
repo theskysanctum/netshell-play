@@ -36,6 +36,18 @@ const STANDALONE_IDS = {
   pcsx2: 'pcsx2',
   duckstation: 'duckstation',
   melonds: 'melonds',
+  // The rest of the emulators the core recognizes, under the names Batocera's table uses: a
+  // platform whose standalone is installed opens in it rather than falling back to a core.
+  rpcs3: 'rpcs3',
+  cemu: 'cemu',
+  xemu: 'xemu',
+  xenia: 'xenia',
+  'xenia-canary': 'xenia',
+  vita3k: 'vita3k',
+  ppsspp: 'ppsspp',
+  supermodel: 'supermodel',
+  ruffle: 'ruffle',
+  vpinball: 'vpinballx',
 }
 
 const SMOKE = process.argv.includes('--smoke')

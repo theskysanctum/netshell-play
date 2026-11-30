@@ -73,9 +73,11 @@ step in setting the library up.
 
 A standalone emulator is launched the way GridShell launched it, not with a bare ROM path: PCSX2 gets
 `-fullscreen`, Dolphin `-b -e … -C Dolphin.Display.Fullscreen=True`, MAME `-nowindow`, melonDS `-f`,
-and the same table covers the emulators outside the detected list (PPSSPP, RPCS3, Cemu, xemu, Xenia,
-shadPS4, Azahar, Vita3K, Supermodel, Ruffle, Visual Pinball) when one of them is chosen for a
-platform by hand. A template edited by hand is never replaced — only the untouched default is.
+RPCS3 `--no-gui --fullscreen`, Cemu `-f -g`, xemu `-full-screen -dvd_path`, Xenia
+`--fullscreen=true`, PPSSPP `--fullscreen`, and so on — the same table across the seventeen emulators
+Manage lists (RetroArch, PCSX2, DuckStation, melonDS, MAME, Dolphin, RPCS3, shadPS4, Cemu, Vita3K,
+xemu, Xenia, Ruffle, Azahar, PPSSPP, Supermodel, Visual Pinball). A template edited by hand is never
+replaced — only the untouched default is.
 
 Manage is the whole subsystem in five sections:
 
