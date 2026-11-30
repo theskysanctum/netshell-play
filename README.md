@@ -59,13 +59,14 @@ pad through koffi, and without it the program will not start.
 | Close the start menu, back to the shelf | B or Back | `Esc` |
 | Move through Manage, choosing a control | D-pad / left stick | arrow keys |
 | Choose the focused control in Manage | A | `Enter` or `Space` |
-| Close Manage, or back to NetShell | B or Back | `Esc` |
+| Close Manage, or leave the letter rail (Back never exits) | B or Back | `Esc` |
 
 Start opens a small card over the shelf rather than dropping straight into Manage: **Resume**,
 **Manage the library**, **Exit to NetShell**. Exit closes Play and leaves you at the shell, and it is
 the only way out: the window has no frame, `Alt`+`F4` and any other request to close it are turned
 down, and a renderer that has crashed takes the window down itself rather than leaving no menu to
-leave by. Windows signing out is allowed through as well. While Play is up, NetShell's bar stays
+leave by. Back is not one of the ways out either: B or `Esc` closes the start menu, the Manage screen
+or the letter rail, and on the bare shelf it does nothing at all. Windows signing out is allowed through as well. While Play is up, NetShell's bar stays
 down and its Windows-key launcher does not come up over the shelf, so the start menu is also the
 only door back to the shell.
 

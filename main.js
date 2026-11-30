@@ -775,6 +775,18 @@ function runSmoke() {
     } catch (error) {
       errors.push(`start menu: ${error.message}`)
     }
+    // Back on the bare shelf is not an exit: the same Esc or B that leaves the menu and Manage must
+    // not close the program from the shelf itself.
+    let backBlocked = false
+    try {
+      await window.webContents.executeJavaScript(
+        `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), document.getElementById('start-menu').hidden`,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      backBlocked = !window.isDestroyed()
+    } catch (error) {
+      errors.push(`back: ${String((error && error.message) || error)}`)
+    }
     let sample = null
     try {
       sample = pad.read()
@@ -803,6 +815,7 @@ function runSmoke() {
         romsRoot: state.romsRoot,
         manage,
         closeBlocked,
+        backBlocked,
         startMenu,
         pad: sample,
         rendered,

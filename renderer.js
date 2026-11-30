@@ -477,7 +477,9 @@ function back() {
     renderIndex()
     return
   }
-  if (api && typeof api.close === 'function') api.close()
+  // Nothing else is behind the shelf, so Back ends here: it is not an exit. Exit in the start menu
+  // is the only way out of the program, and one press too many on the pad cannot take the library
+  // down with it.
 }
 
 // ---- the Manage screen -------------------------------------------------------------------------
