@@ -775,6 +775,42 @@ function runSmoke() {
     } catch (error) {
       errors.push(`start menu: ${error.message}`)
     }
+    // The letter rail listens to the triggers alone: the d-pad's left does nothing to it, and an R2
+    // press moves the list to the next letter that has titles.
+    let letters = null
+    try {
+      const read = () =>
+        window.webContents.executeJavaScript(
+          `({
+            title: (document.querySelector('.game.selected .title') || {}).textContent || '',
+            letter: (document.querySelector('.game-index .index-key.active') || {}).textContent || '',
+          })`,
+        )
+      const before = await read()
+      await window.webContents.executeJavaScript(
+        `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })), true`,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      const afterLeft = await read()
+      window.webContents.send('play:input', { type: 'trigger', direction: 'right' })
+      await new Promise((resolve) => setTimeout(resolve, 180))
+      const afterTrigger = await read()
+      window.webContents.send('play:input', { type: 'trigger', direction: 'left' })
+      await new Promise((resolve) => setTimeout(resolve, 180))
+      const afterBack = await read()
+      letters = {
+        before,
+        afterLeft,
+        afterTrigger,
+        afterBack,
+        // Left must not touch the rail, R2 must land on a different letter, and L2 must step back.
+        leftIgnored: afterLeft.title === before.title,
+        triggerMoved: afterTrigger.title !== before.title && afterTrigger.letter !== before.letter,
+        triggerSteppedBack: afterBack.letter === before.letter && afterBack.title === before.title,
+      }
+    } catch (error) {
+      errors.push(`letters: ${String((error && error.message) || error)}`)
+    }
     // Back on the bare shelf is not an exit: the same Esc or B that leaves the menu and Manage must
     // not close the program from the shelf itself.
     let backBlocked = false
@@ -816,6 +852,7 @@ function runSmoke() {
         manage,
         closeBlocked,
         backBlocked,
+        letters,
         startMenu,
         pad: sample,
         rendered,

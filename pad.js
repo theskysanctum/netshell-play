@@ -58,7 +58,14 @@ const BUTTON = {
 }
 const AXIS_X = 0
 const AXIS_Y = 1
+// The triggers, as SDL reports them: 0 from released, 32767 when fully pulled.
+const AXIS_L2 = 4
+const AXIS_R2 = 5
 const DEADZONE = 0.55
+// Half of a trigger's travel is the press, and it lets go well below that, so a trigger resting at a
+// few percent does not chatter the letter rail.
+const TRIGGER_ON = 0.5
+const TRIGGER_OFF = 0.18
 const FIRST_REPEAT_MS = 400
 const REPEAT_MS = 120
 
@@ -74,7 +81,7 @@ let pad = null
 let timer = null
 let closed = false // SDL was shut down, so load() must not hand out a dead table
 let held = { direction: '', since: 0, last: 0 }
-let pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
+let pressed = { confirm: false, back: false, menu: false, previous: false, next: false, triggerLeft: false, triggerRight: false }
 let reported = '' // the pad name the page was last told about, so the footer does not wait 5 s
 
 //
@@ -262,7 +269,17 @@ function fromButtons(buttons, axes) {
     // L1/R1: the platform axis, which used to be left and right on the d-pad.
     previous: Boolean(buttons[BUTTON.LEFT_SHOULDER]),
     next: Boolean(buttons[BUTTON.RIGHT_SHOULDER]),
+    // L2/R2 as levels rather than buttons: the edge that moves the letter rail is worked out in
+    // tick(), where the trigger's last state is known and the press can have a little hysteresis.
+    triggerLeft: Math.max(0, (axes[AXIS_L2] || 0) / 32767),
+    triggerRight: Math.max(0, (axes[AXIS_R2] || 0) / 32767),
   }
+}
+
+/** Whether a trigger counts as pulled this tick, given whether it counted as pulled last tick. */
+function triggerDown(level, held) {
+  const value = Number(level) || 0
+  return held ? value > TRIGGER_OFF : value > TRIGGER_ON
 }
 
 function readFallback() {
@@ -272,7 +289,12 @@ function readFallback() {
   try {
     const buttons = []
     for (const index of Object.values(BUTTON)) buttons[index] = n.button(current, index)
-    const axes = [n.axis(current, AXIS_X), n.axis(current, AXIS_Y)]
+    const axes = [0, 0, 0, 0, 0, 0]
+    axes[AXIS_X] = n.axis(current, AXIS_X)
+    axes[AXIS_Y] = n.axis(current, AXIS_Y)
+    // Only the triggers are wanted alongside the sticks; the right stick's axes are left at zero.
+    axes[AXIS_L2] = n.axis(current, AXIS_L2)
+    axes[AXIS_R2] = n.axis(current, AXIS_R2)
     return { name: String(n.name(current) || 'Controller'), source: 'sdl', ...fromButtons(buttons, axes) }
   } catch {
     return null
@@ -317,7 +339,7 @@ function tick(handler) {
   }
   if (!current) {
     held = { direction: '', since: 0, last: 0 }
-    pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
+    pressed = { confirm: false, back: false, menu: false, previous: false, next: false, triggerLeft: false, triggerRight: false }
     return
   }
   const direction = current.direction
@@ -335,12 +357,20 @@ function tick(handler) {
   if (current.menu && !pressed.menu && send) send({ type: 'menu' })
   if (current.previous && !pressed.previous && send) send({ type: 'shoulder', direction: 'left' })
   if (current.next && !pressed.next && send) send({ type: 'shoulder', direction: 'right' })
+  // The triggers are the letter rail: L2 steps back through the letters, R2 forward. Edges only, so
+  // a trigger held down moves one letter rather than running the whole alphabet.
+  const triggerLeft = triggerDown(current.triggerLeft, pressed.triggerLeft)
+  const triggerRight = triggerDown(current.triggerRight, pressed.triggerRight)
+  if (triggerLeft && !pressed.triggerLeft && send) send({ type: 'trigger', direction: 'left' })
+  if (triggerRight && !pressed.triggerRight && send) send({ type: 'trigger', direction: 'right' })
   pressed = {
     confirm: current.confirm,
     back: current.back,
     menu: current.menu,
     previous: current.previous,
     next: current.next,
+    triggerLeft,
+    triggerRight,
   }
 }
 
@@ -352,6 +382,7 @@ function tick(handler) {
  *   back    B or Back
  *   menu    Start
  *   shoulder  L1 (left) or R1 (right): the platform axis
+ *   trigger   L2 / LT (left) or R2 / RT (right): the letter rail, and the only control it has
  *
  * Navigation is held back only while the launcher's feed says a pad owner is the window in front —
  * a game or an emulator started from here — since those samples are that program's input as well.
@@ -373,7 +404,7 @@ function stop() {
   }
   closeFeed()
   held = { direction: '', since: 0, last: 0 }
-  pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
+  pressed = { confirm: false, back: false, menu: false, previous: false, next: false, triggerLeft: false, triggerRight: false }
   reported = ''
   shutdown()
 }
@@ -394,6 +425,8 @@ function read() {
     menu: current.menu,
     previous: current.previous,
     next: current.next,
+    triggerLeft: Number(current.triggerLeft) || 0,
+    triggerRight: Number(current.triggerRight) || 0,
   }
 }
 

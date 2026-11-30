@@ -51,7 +51,7 @@ pad through koffi, and without it the program will not start.
 | --- | --- | --- |
 | Change platform | L1 / R1 | `PageUp` / `PageDown` |
 | Change game | D-pad / left stick up and down | `↑` `↓` |
-| Jump to a letter | D-pad left, then up and down to the letter, then A | `←`, then `↑` `↓`, then `Enter` |
+| Jump to a letter | L2 / R2 (LT / RT), the rail's only control | — |
 | Play | A | `Enter` or `Space` |
 | Open the start menu | Start | `M` |
 | Move through the start menu | D-pad / left stick | arrow keys |
@@ -111,9 +111,10 @@ sections are read, and the body scrolls to keep the focused control on screen �
 gesture, so nothing may depend on one. It is also sized for the sofa rather than the desk: a platform
 name is 21px, a button's label 15–18px, nothing is smaller than 16px, and the dim grey is lifted so
 it reads as quiet rather than disabled at ten feet. The shelf is sized the same way — 20px game
-titles, 16px chips and hints — and its left rail is 0-9 and A-Z in two columns of eighteen: Left
-walks into it, up and down pick a letter, A jumps the list to the first title under it and Right or B
-walks back out. The platform chips carry the artwork RGSX downloaded for that folder (its
+titles, 16px chips and hints — and its left rail is 0-9 and A-Z in two columns of eighteen, with the
+list jumping to the first title under a letter. L2 and R2 (LT and RT) step the letters, wrapping at
+both ends and skipping empty bins, and they are the rail's only control: the d-pad walks the titles
+and no longer steps into the letters at all. A rail letter can still be clicked with the mouse. The platform chips carry the artwork RGSX downloaded for that folder (its
 `catalog.json` names each platform's `artwork/<id>.png`). Those files are the console's logo, wide and
 on white, so a chip is the white mark itself at 30px and drops the name it would otherwise repeat;
 the name stays as the tab's label and tooltip, and as the chip's text where a platform has no

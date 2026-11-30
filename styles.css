@@ -260,14 +260,6 @@ body::before {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-.index-key.focused {
-  color: var(--text);
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  outline: 3px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .games {
   display: flex;
   flex-direction: column;

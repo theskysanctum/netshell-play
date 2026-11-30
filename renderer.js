@@ -61,8 +61,6 @@ let startMenuOpen = false
 // into a 500-game platform without holding Down for a minute, and it replaces the initials that used
 // to sit in front of every title.
 const INDEX_KEYS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
-let shelfArea = 'games' // 'games' while the d-pad walks titles, 'index' while it walks the rail
-let railIndex = 0
 let bucketFirst = new Map() // first game index under each rail key, for the platform on screen
 
 function platform() {
@@ -326,7 +324,6 @@ function renderIndex() {
     button.textContent = key
     button.disabled = !available
     button.classList.toggle('active', key === activeKey)
-    button.classList.toggle('focused', shelfArea === 'index' && position === railIndex)
     button.setAttribute('aria-label', available ? `Jump to titles under ${key}` : `Nothing under ${key}`)
     button.addEventListener('click', () => jumpToBucket(key))
     indexEl.append(button)
@@ -334,20 +331,29 @@ function renderIndex() {
   indexEl.hidden = bucketFirst.size === 0
 }
 
-/** The next rail key that has titles, so the rail never stops on an empty bin. */
-function stepRail(step) {
-  for (let count = 0; count < INDEX_KEYS.length; count += 1) {
-    railIndex = (railIndex + step + INDEX_KEYS.length) % INDEX_KEYS.length
-    if (bucketFirst.has(INDEX_KEYS[railIndex])) return
-  }
-}
-
-/** Jumps the list to the first title under a rail key and hands the d-pad back to the titles. */
+/** Jumps the list to the first title under a rail key. */
 function jumpToBucket(key) {
   const first = bucketFirst.get(key)
   if (first === undefined) return
-  shelfArea = 'games'
   selectGame(first)
+}
+
+/**
+ * L2 and R2 step the letter rail: the next key that has titles under it, wrapping at both ends. The
+ * triggers are the rail's only control — the d-pad walks the titles and nothing else, so a stray
+ * Left no longer drops into the letters.
+ */
+function stepLetters(step) {
+  if (bucketFirst.size === 0) return
+  const here = INDEX_KEYS.indexOf(bucketOf((game() || {}).title))
+  let at = here
+  for (let count = 0; count < INDEX_KEYS.length; count += 1) {
+    at = (at + step + INDEX_KEYS.length) % INDEX_KEYS.length
+    if (bucketFirst.has(INDEX_KEYS[at])) {
+      jumpToBucket(INDEX_KEYS[at])
+      return
+    }
+  }
 }
 
 function renderHero() {
@@ -400,7 +406,6 @@ function selectPlatform(index) {
   if (!state.platforms.length) return
   platformIndex = Math.max(0, Math.min(state.platforms.length - 1, index))
   gameIndex = 0
-  shelfArea = 'games'
   setStatus('')
   render()
 }
@@ -417,25 +422,8 @@ function selectGame(index) {
 function move(direction) {
   const current = platform()
   if (!current) return
-  // The rail is the column to the left of the titles: Left walks into it and Right walks back out,
-  // so platforms moved to L1/R1 and the letters took the axis they were laid out on.
-  if (shelfArea === 'index') {
-    if (direction === 'up') stepRail(-1)
-    else if (direction === 'down') stepRail(1)
-    else if (direction === 'right') shelfArea = 'games'
-    else return
-    renderIndex()
-    return
-  }
-  if (direction === 'left') {
-    const here = INDEX_KEYS.indexOf(bucketOf((game() || {}).title))
-    railIndex = here >= 0 ? here : railIndex
-    shelfArea = 'index'
-    if (!bucketFirst.has(INDEX_KEYS[railIndex])) stepRail(1)
-    renderIndex()
-    return
-  }
-  if (direction === 'right') return
+  // The d-pad walks the titles. The rail is not on it at all: the letters are L2 and R2 (see
+  // stepLetters), so Left and Right do nothing here rather than stepping into the rail.
   if (direction === 'up') selectGame(gameIndex - 1)
   else if (direction === 'down') selectGame(gameIndex + 1)
 }
@@ -469,12 +457,6 @@ async function launchSelected() {
 function back() {
   if (managing) {
     closeManage()
-    return
-  }
-  // B in the rail leaves the rail rather than the program: the rail is a step inside the shelf.
-  if (shelfArea === 'index') {
-    shelfArea = 'games'
-    renderIndex()
     return
   }
   // Nothing else is behind the shelf, so Back ends here: it is not an exit. Exit in the start menu
@@ -675,7 +657,6 @@ window.addEventListener('resize', () => {
 
 function applyState(next) {
   if (next) state = next
-  shelfArea = 'games'
   platformIndex = Math.min(platformIndex, Math.max(0, state.platforms.length - 1))
   const current = platform()
   gameIndex = current ? Math.min(gameIndex, Math.max(0, current.games.length - 1)) : 0
@@ -1015,10 +996,8 @@ document.addEventListener('keydown', (event) => {
   else if (key === 'ArrowRight') move('right')
   else if (key === 'ArrowUp') move('up')
   else if (key === 'ArrowDown') move('down')
-  else if (key === 'Enter' || key === ' ') {
-    if (shelfArea === 'index') jumpToBucket(INDEX_KEYS[railIndex])
-    else launchSelected()
-  } else return
+  else if (key === 'Enter' || key === ' ') launchSelected()
+  else return
   event.preventDefault()
 })
 
@@ -1056,13 +1035,11 @@ if (api && typeof api.onInput === 'function') {
       else if (event.type === 'confirm') activateManageFocus()
       return
     }
-    // Shoulders change platform, the d-pad walks titles and the letter rail.
+    // Shoulders change platform, the d-pad walks titles, and the triggers are the letter rail.
     if (event.type === 'shoulder') selectPlatform(platformIndex + (event.direction === 'left' ? -1 : 1))
+    else if (event.type === 'trigger') stepLetters(event.direction === 'left' ? -1 : 1)
     else if (event.type === 'nav') move(event.direction)
-    else if (event.type === 'confirm') {
-      if (shelfArea === 'index') jumpToBucket(INDEX_KEYS[railIndex])
-      else launchSelected()
-    }
+    else if (event.type === 'confirm') launchSelected()
   })
 }
 
