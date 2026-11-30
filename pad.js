@@ -291,6 +291,8 @@ function input() {
       // The launcher says when a game or an emulator it started has taken the pad. Those samples are
       // that game's input as well, so they must not steer this frontend behind it.
       owner: Boolean(feedSample.owner),
+      // Only the launcher can read the pad, so the GUID an emulator names it by comes from there too.
+      guid: String(feedSample.guid || ''),
       ...fromButtons(feedSample.buttons || [], feedSample.axes || []),
     }
   }
@@ -383,6 +385,7 @@ function read() {
   return {
     name: current.name,
     source: current.source,
+    guid: current.guid || '',
     direction: current.direction,
     confirm: current.confirm,
     back: current.back,
