@@ -286,9 +286,11 @@ function input() {
     return {
       name: feedSample.name || 'Controller',
       source: 'launcher',
-      // The launcher says when a game or an emulator it started has taken the pad. Those samples are
-      // that game's input as well, so they must not steer this frontend behind it.
+      // The launcher says when a game or an emulator it started has taken the pad, and when its own
+      // panel is up. Those samples are that program's input as well, so they must not steer this
+      // frontend behind it — a Resume press in the panel must not also land on the grid.
       owner: Boolean(feedSample.owner),
+      panel: Boolean(feedSample.panel),
       // Only the launcher can read the pad, so the GUID an emulator names it by comes from there too.
       guid: String(feedSample.guid || ''),
       ...fromButtons(feedSample.buttons || [], feedSample.axes || []),
@@ -302,11 +304,12 @@ function tick(handler) {
   const now = Date.now()
   const current = input()
   // The launcher says when a pad owner is the window in front — a game or an emulator started from
-  // here — and then the same samples belong to that program, not to this frontend behind it. This
-  // window's own focus is deliberately not consulted: overlays such as the Game Bar take it without
-  // the user going anywhere, and an emulator left open behind the frontend kept navigation dead. The
-  // state below is followed either way, so the first press after coming back is not a stale edge.
-  const send = current && current.owner ? null : handler
+  // here — and when NetShell's own panel is up, and in both cases the samples belong to that program,
+  // not to this frontend behind it. This window's own focus is deliberately not consulted: overlays
+  // such as the Game Bar take it without the user going anywhere, and an emulator left open behind
+  // the frontend kept navigation dead. The state below is followed either way, so the first press
+  // after coming back is not a stale edge.
+  const send = current && !current.owner && !current.panel ? handler : null
   // The footer follows the pad as it comes and goes, rather than on the page's own slow poll.
   if ((current ? current.name : '') !== reported) {
     reported = current ? current.name : ''
@@ -383,6 +386,8 @@ function read() {
     name: current.name,
     source: current.source,
     guid: current.guid || '',
+    panel: Boolean(current.panel),
+    owner: Boolean(current.owner),
     direction: current.direction,
     confirm: current.confirm,
     back: current.back,
