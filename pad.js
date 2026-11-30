@@ -76,8 +76,6 @@ let closed = false // SDL was shut down, so load() must not hand out a dead tabl
 let held = { direction: '', since: 0, last: 0 }
 let pressed = { confirm: false, back: false, menu: false, previous: false, next: false }
 let reported = '' // the pad name the page was last told about, so the footer does not wait 5 s
-// Whether this window is the one in front, asked by the tick: a game it started has the pad instead.
-let awake = () => true
 
 //
 // The launcher's feed
@@ -303,11 +301,12 @@ function input() {
 function tick(handler) {
   const now = Date.now()
   const current = input()
-  // Two things stand the pad down: the launcher saying a game owns it (the frontend sits behind an
-  // emulator with the same samples arriving), and this window not being the one in front. The state
-  // below is followed either way, so the first press after coming back is not a stale edge.
-  const owned = Boolean(current && current.owner)
-  const send = owned || !awake() ? null : handler
+  // The launcher says when a pad owner is the window in front — a game or an emulator started from
+  // here — and then the same samples belong to that program, not to this frontend behind it. This
+  // window's own focus is deliberately not consulted: overlays such as the Game Bar take it without
+  // the user going anywhere, and an emulator left open behind the frontend kept navigation dead. The
+  // state below is followed either way, so the first press after coming back is not a stale edge.
+  const send = current && current.owner ? null : handler
   // The footer follows the pad as it comes and goes, rather than on the page's own slow poll.
   if ((current ? current.name : '') !== reported) {
     reported = current ? current.name : ''
@@ -351,13 +350,11 @@ function tick(handler) {
  *   menu    Start
  *   shoulder  L1 (left) or R1 (right): the platform axis
  *
- * Navigation is held back while the launcher's feed says a pad owner has the controller — a game or
- * an emulator started from here — and the second argument adds this window's own focus, for the case
- * where nothing is playing but the frontend has been left behind another window.
+ * Navigation is held back only while the launcher's feed says a pad owner is the window in front —
+ * a game or an emulator started from here — since those samples are that program's input as well.
  */
-function start(onEvent, isActive) {
+function start(onEvent) {
   const handler = typeof onEvent === 'function' ? onEvent : () => {}
-  awake = typeof isActive === 'function' ? isActive : () => true
   if (timer) return { running: true }
   stopped = false
   connect()
