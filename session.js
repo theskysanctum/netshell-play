@@ -20,6 +20,21 @@ function alive(pid) {
 }
 
 /**
+ * The frontend is fullscreen by design, and a fullscreen window that was minimized does not always
+ * come back that way — the flag usually survives a restore, but a display change or a restore that
+ * lands mid-transition can leave the window sitting at the size it was restored at. So it is asked
+ * for again, and once more shortly after if the first ask was swallowed.
+ */
+function ensureFullscreen(win, attempts = 1) {
+  if (!win) return
+  if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return
+  if (typeof win.isFullScreen !== 'function' || typeof win.setFullScreen !== 'function') return
+  if (win.isFullScreen()) return
+  win.setFullScreen(true)
+  if (attempts > 1) setTimeout(() => ensureFullscreen(win, attempts - 1), 300)
+}
+
+/**
  * One game session at a time. `getWindow` hands over the frontend's window, `isAlive` answers whether
  * the emulator is still running, and the interval is the poll that notices it going.
  */
@@ -36,6 +51,7 @@ function createSession({ getWindow = () => null, isAlive = alive, intervalMs = 1
     if (win.isMinimized()) win.restore()
     if (!win.isVisible()) win.show()
     win.focus()
+    ensureFullscreen(win, 2)
     return true
   }
 
@@ -62,4 +78,4 @@ function createSession({ getWindow = () => null, isAlive = alive, intervalMs = 1
   return { start, end, watching }
 }
 
-module.exports = { createSession, alive }
+module.exports = { createSession, alive, ensureFullscreen }
