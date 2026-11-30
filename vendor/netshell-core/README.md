@@ -60,8 +60,7 @@ scanners, then the aria2/Real-Debrid clients.
 standalone starts on the TV instead of in a window: `-fullscreen "{rom}"` for PCSX2, `-b -e "{rom}"
 -C Dolphin.Display.Fullscreen=True` for Dolphin, `-nowindow "{rom}"` for MAME, `-f "{rom}"` for
 melonDS, and the same for the rest of the detected set (PPSSPP, RPCS3, Cemu, xemu, Xenia, shadPS4, Azahar,
-Vita3K, Supermodel, Ruffle, Visual Pinball). `wiring.launchTemplate(
-exePath, current)` returns the known template while the configured one is still the untouched
+Vita3K, Supermodel, Ruffle, Visual Pinball). `wiring.launchTemplate(exePath, current)` returns the known template while the configured one is still the untouched
 default, and the user's own template once they have changed it — the same rule GridShell's platform
 rows used. DuckStation and RetroArch are left on the plain ROM path: both already open full screen
 from their own config, and RetroArch's template is core-driven.

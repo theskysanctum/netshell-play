@@ -203,7 +203,9 @@ const EMULATORS = [
   {
     id: 'vpinballx',
     name: 'Visual Pinball',
-    exeNames: ['VPinballX.exe', 'VPinballX_GL.exe', 'VPinballX64.exe'],
+    // vpinball publishes two Windows builds, plain and GL, and both carry the architecture in the
+    // executable name: VPinballX64.exe and VPinballX_GL64.exe.
+    exeNames: ['VPinballX64.exe', 'VPinballX_GL64.exe', 'VPinballX.exe', 'VPinballX_GL.exe'],
     dirNames: ['Visual Pinball', 'VPinballX', 'vpinball'],
     bios: false,
     achievements: false,
@@ -287,6 +289,59 @@ function searchRoots({ env = process.env, extraRoots = [] } = {}) {
  * for each emulator's known directory and executable names. Anything installed somewhere else is
  * meant to be picked by hand in the app, not guessed here.
  */
+const subdirectoryCache = new Map()
+
+/** One root's immediate subfolders, read once and shared: the scan asks every emulator for them. */
+function subdirectories(root) {
+  const key = path.resolve(root).toLowerCase()
+  if (subdirectoryCache.has(key)) return subdirectoryCache.get(key)
+
+  let names = []
+  try {
+    names = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+  } catch {
+    names = []
+  }
+
+  subdirectoryCache.set(key, names)
+  return names
+}
+
+/**
+ * Every folder an exe might sit in, under one root: the root itself (releases that extract flat -
+ * xemu, PPSSPP, RPCS3, Ruffle, shadPS4), a known folder name, then any folder one level down.
+ *
+ * One level down is not a guess: Cemu unpacks into `Cemu_2.6`, Azahar into
+ * `azahar-windows-msvc-2127.1`, Supermodel into `supermodel-0.4-...`, and the versions in those
+ * names change with every release, so an exact folder list would go stale.
+ */
+function executablePlaces(root, definition) {
+  const places = [root]
+  const seen = new Set([path.resolve(root).toLowerCase()])
+  const push = (dir) => {
+    const key = path.resolve(dir).toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    places.push(dir)
+  }
+
+  for (const dirName of definition.dirNames) push(path.join(root, dirName))
+
+  // A named folder usually holds the unpacked release one level further down: `Cemu/Cemu_2.6`,
+  // `azahar/azahar-windows-msvc-2127.1`, `Supermodel/supermodel-0.4-...`. Only the folders each
+  // emulator already knows are read further, not every folder in Program Files: 17 emulators times
+  // every application installed there is a scan this does not need to pay for.
+  for (const dirName of definition.dirNames) {
+    const dir = path.join(root, dirName)
+    for (const name of subdirectories(dir)) push(path.join(dir, name))
+  }
+
+  return places
+}
+
 function detectEmulators({ overrides = {}, extraRoots = [], env = process.env } = {}) {
   const roots = searchRoots({ env, extraRoots })
 
@@ -297,9 +352,9 @@ function detectEmulators({ overrides = {}, extraRoots = [], env = process.env } 
     }
 
     for (const root of roots) {
-      for (const dirName of definition.dirNames) {
+      for (const place of executablePlaces(root, definition)) {
         for (const exeName of definition.exeNames) {
-          const candidate = path.join(root, dirName, exeName)
+          const candidate = path.join(place, exeName)
           if (fs.existsSync(candidate)) return describe(definition, candidate)
         }
       }
