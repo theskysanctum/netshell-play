@@ -687,6 +687,7 @@ function runSmoke() {
           heroEmulator: document.getElementById('hero-emulator').textContent,
           empty: document.getElementById('empty').hidden === false,
           accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+          cursor: getComputedStyle(document.body).cursor,
         })`,
       )
     } catch (error) {
