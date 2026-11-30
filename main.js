@@ -18,6 +18,7 @@ const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { createSession } = require('./session')
 const { pathToFileURL } = require('node:url')
 
 const core = require('./vendor/netshell-core')
@@ -437,18 +438,24 @@ async function launch(slug, romPath) {
     }
     if (failures.length > 0) throw new Error(failures[failures.length - 1])
   }
-  return core.library.launch({
+  const result = core.library.launch({
     romsRoot: rootFor(romPath),
     slug,
     romPath,
     registry: launchers(found),
     found,
   })
+  // Out of the way until that emulator is closed: see session.js.
+  session.start(result && result.pid)
+  return result
 }
 
 function ownerWindow() {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined
 }
+
+// Minimized while a game runs, back when the emulator's process ends.
+const session = createSession({ getWindow: () => ownerWindow() })
 
 /**
  * The games folder and every drive pool get one folder per platform: a collection spread over two
