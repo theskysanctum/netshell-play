@@ -21,7 +21,8 @@ already had it:
 | The games folder, drive pools and emulators folder | the shell's shared settings in `%APPDATA%\netshell\gaming.json`, changed here or in Settings → Advanced |
 | Which emulator opens a platform | its own registry, `%APPDATA%\NetShell ROMs\emulators.json` |
 | Emulator paths picked by hand | `%APPDATA%\NetShell Setup\setup.json` (and `NetShell ROMs\roms.json`, kept for an older wiring) |
-| The BIOS folder and the RetroAchievements username | the same `%APPDATA%\NetShell Setup\setup.json` — never the token |
+| The BIOS folder and the RetroAchievements username | the same `%APPDATA%\NetShell Setup\setup.json` |
+| The RetroAchievements API key | the shell's Settings → Credentials, `%APPDATA%\netshell\api.json` — typed there, never here |
 | Box art, where it exists | the launcher's metadata cache, `%APPDATA%\netshell\metadata.json` |
 | The accent colour | the shell's `%APPDATA%\netshell\settings.json` |
 
@@ -52,10 +53,16 @@ pad through koffi, and without it the program will not start.
 | Change game | D-pad / left stick up and down | `↑` `↓` |
 | Jump to a letter | D-pad left, then up and down to the letter, then A | `←`, then `↑` `↓`, then `Enter` |
 | Play | A | `Enter` or `Space` |
-| Manage the library | Start | `M` |
+| Open the start menu | Start | `M` |
+| Move through the start menu | D-pad / left stick | arrow keys |
+| Choose a start-menu row | A | `Enter` or `Space` |
+| Close the start menu, back to the shelf | B or Back | `Esc` |
 | Move through Manage, choosing a control | D-pad / left stick | arrow keys |
 | Choose the focused control in Manage | A | `Enter` or `Space` |
 | Close Manage, or back to NetShell | B or Back | `Esc` |
+
+Start opens a small card over the shelf rather than dropping straight into Manage: **Resume**,
+**Manage the library**, **Exit to NetShell**. Exit closes Play and leaves you at the shell.
 
 Platforms wire themselves. `data/batocera-systems.json` is Batocera's own `es_systems.yml` (branch 39)
 turned into a table by `tools/build-batocera-table.js`: for each platform, the emulators Batocera lists
@@ -86,7 +93,7 @@ Manage is the whole subsystem in five sections:
 | Folders | the games folder and the BIOS folder, **Create platform folders** — one `<slug>` folder per platform in the games folder and every drive pool — and **Rescan**, third control on the screen rather than something below the last platform row |
 | Platforms | one row per platform with games, showing the emulator and core it opens in (`RetroArch · stella`), with **Change…** to override that by hand and **Use default** to go back to Batocera's choice |
 | Emulators | every emulator the core knows, installed or not, with **Locate…** / **Change…** for one installed somewhere else and **Forget path** to drop a hand-picked location |
-| RetroAchievements | a username and API token, applied to RetroArch, Dolphin and PCSX2; the token is used once and never written to disk |
+| RetroAchievements | a username, applied to RetroArch, Dolphin and PCSX2 with the API key the shell saved in Settings → Credentials; the pane says whether a key is there instead of asking for one |
 | Activity | what the last actions did, one line each |
 
 While it is open the shelf does not move — the screen is a place, not an overlay you can drive both at
