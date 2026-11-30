@@ -1034,12 +1034,3 @@ kbd {
   font-size: 12px;
   color: rgba(242, 242, 242, 0.45);
 }
-
-/* ---- no pointer ------------------------------------------------------------------------------- */
-/* Play is operated from the pad: the shelf, the start menu and Manage are all walked with the stick.
-   A mouse still clicks — it just has nothing to show for itself, which is what a TV wants. */
-html,
-body,
-body * {
-  cursor: none !important;
-}
