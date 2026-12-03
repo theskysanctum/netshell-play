@@ -784,11 +784,51 @@ function moveManageFocus(step) {
 
 function activateManageFocus() {
   const active = document.activeElement
+  // The two text fields are the shared grid's: A asks the main process for it, because there is no
+  // keyboard on a couch to open. The grid is vendor/netshell-core/src/keyboard, the same one the
+  // shell's keyboard shows; its window never takes focus, so these fields keep it and receive the keys.
+  if (active === manageRaUserEl || active === manageRaTokenEl) {
+    api.showKeys()
+    return
+  }
   if (active && manageEl.contains(active) && typeof active.click === 'function') active.click()
 }
 
 // A click moves focus too, and a control focused by mouse should come into view the same way.
 manageEl.addEventListener('focusin', (event) => revealInManage(event.target))
+
+// ---- what the shared key grid types -----------------------------------------------------------
+
+/** The field that has focus, which is where the shared grid's keys go. */
+function focusedField() {
+  const active = document.activeElement
+  return active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') ? active : null
+}
+
+function typeIntoFocused(text) {
+  const field = focusedField()
+  if (!field) return
+  const start = field.selectionStart == null ? field.value.length : field.selectionStart
+  const end = field.selectionEnd == null ? start : field.selectionEnd
+  field.value = field.value.slice(0, start) + text + field.value.slice(end)
+  const caret = start + text.length
+  if (field.setSelectionRange) field.setSelectionRange(caret, caret)
+}
+
+function backspaceFocused() {
+  const field = focusedField()
+  if (!field) return
+  const start = field.selectionStart == null ? field.value.length : field.selectionStart
+  const end = field.selectionEnd == null ? start : field.selectionEnd
+  if (start !== end) {
+    field.value = field.value.slice(0, start) + field.value.slice(end)
+    if (field.setSelectionRange) field.setSelectionRange(start, start)
+    return
+  }
+  if (start === 0) return
+  field.value = field.value.slice(0, start - 1) + field.value.slice(start)
+  if (field.setSelectionRange) field.setSelectionRange(start - 1, start - 1)
+}
 
 async function pickExe(id, button) {
   button.disabled = true
@@ -839,6 +879,8 @@ function openManage() {
 
 function closeManage() {
   if (!managing) return
+  // The grid is up in its own window: leaving the screen puts it away with the screen.
+  api.hideKeys()
   managing = false
   manageEl.hidden = true
   document.body.classList.remove('managing')
@@ -1025,6 +1067,8 @@ if (api && typeof api.onInput === 'function') {
       return
     }
     if (event.type === 'menu') {
+      // Start leaves the screen it is on; while the shared key grid is up the backend gives it Start
+      // instead, so that press reaches the grid and not this handler.
       if (managing) closeManage()
       else toggleStartMenu()
       return
@@ -1044,7 +1088,8 @@ if (api && typeof api.onInput === 'function') {
     }
     if (managing) {
       // The pad has no pointer and no scroll gesture, so the d-pad walks the controls and the body
-      // follows the focus.
+      // follows the focus. While the shared grid is up the backend gives it the pad instead, untouched
+      // by this handler, and Back there puts the grid away rather than leaving the screen.
       if (event.type === 'nav') moveManageFocus(event.direction === 'up' || event.direction === 'left' ? -1 : 1)
       else if (event.type === 'confirm') activateManageFocus()
       return
@@ -1055,6 +1100,15 @@ if (api && typeof api.onInput === 'function') {
     else if (event.type === 'nav') move(event.direction)
     else if (event.type === 'confirm') launchSelected()
   })
+  // The shared key grid types into whichever field has focus; it never takes the keyboard itself, so the
+  // field keeps it and receives what the grid sends.
+  if (typeof api.onTyped === 'function') api.onTyped((text) => typeIntoFocused(text))
+  if (typeof api.onKey === 'function') {
+    api.onKey((vk) => {
+      // Enter is the end of the field: the grid closes itself after sending it, so only backspace acts.
+      if (vk === 8) backspaceFocused()
+    })
+  }
 }
 
 // The footer says which pad is in hand, so a pad that is not being picked up is visible.

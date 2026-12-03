@@ -19,6 +19,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { createSession } = require('./session')
+const keyboard = require('./keyboard')
 const { pathToFileURL } = require('node:url')
 
 const core = require('./vendor/netshell-core')
@@ -628,6 +629,18 @@ function shellAccent() {
   }
 }
 
+// The shell's whole saved prefs, which the shared key grid draws itself in: its palette, its
+// secondary, its dim and its font, not only the accent.
+function shellPrefs() {
+  try {
+    const file = path.join(app.getPath('appData'), 'netshell', 'settings.json')
+    const prefs = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return prefs && typeof prefs === 'object' ? prefs : {}
+  } catch {
+    return {}
+  }
+}
+
 function createWindow({ show = true } = {}) {
   mainWindow = new BrowserWindow({
     show: false,
@@ -671,10 +684,17 @@ let answeredPad = null
 function forward(event) {
   // The feed reports the pad it has as a change, so its first name is a controller in hand — which
   // is what decides whether the shelf opens at all (see whenPadIsHere).
-  if (event && event.type === 'pad' && event.name) {
-    padHere = true
-    if (answeredPad) answeredPad(true)
+  if (event && event.type === 'pad') {
+    if (event.name) {
+      padHere = true
+      if (answeredPad) answeredPad(true)
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('play:input', event)
+    return
   }
+  // The shared key grid, when it is up, is what the pad drives: the shelf behind it must not also
+  // follow the same press.
+  if (keyboard.route(event)) return
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('play:input', event)
 }
 
@@ -801,6 +821,46 @@ function runSmoke() {
     } catch (error) {
       errors.push(`manage: ${error.message}`)
     }
+    // The keys are the shared grid (vendor/netshell-core/src/keyboard), hosted by this program: A on a
+    // field opens it, the pad's d-pad picks a key and A types it, and Back puts it away again.
+    let keypad = null
+    try {
+      await window.webContents.executeJavaScript(
+        `(document.getElementById('manage-open').click(), document.getElementById('manage-ra-user').focus(), true)`,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      window.webContents.send('play:input', { type: 'confirm' })
+      // The grid is its own window, and its page is the one the core holds.
+      for (let waited = 0; waited < 40 && !keyboard.grid(); waited += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      const grid = keyboard.grid()
+      if (!grid) throw new Error('the grid did not open')
+      if (grid.webContents.isLoading()) {
+        await new Promise((resolve) => grid.webContents.once('did-finish-load', resolve))
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      // "a" is the second key of the Shift row, three rows down from the first key; "s" is after it.
+      for (const step of ['down', 'down', 'down', 'right', 'accept', 'right', 'accept']) {
+        grid.webContents.send('keyboard:action', step)
+        await new Promise((resolve) => setTimeout(resolve, 80))
+      }
+      keypad = await window.webContents.executeJavaScript(
+        `({ typed: document.getElementById('manage-ra-user').value })`,
+      )
+      keypad.preview = await grid.webContents.executeJavaScript(`document.getElementById('before').textContent`)
+      keypad.keys = await grid.webContents.executeJavaScript(`document.querySelectorAll('#rows .key').length`)
+      keyboard.close()
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      keypad.closed = !keyboard.isOpen()
+      keypad.focusKept = await window.webContents.executeJavaScript(
+        `document.activeElement === document.getElementById('manage-ra-user')`,
+      )
+      window.webContents.send('play:input', { type: 'menu' })
+      await new Promise((resolve) => setTimeout(resolve, 120))
+    } catch (error) {
+      errors.push(`keys: ${String((error && error.message) || error)}`)
+    }
     // The window cannot be closed from outside: a close asked for here is turned down, and the
     // flag the Exit row sets is what lets the real one (and the end of this run) through. The start
     // menu itself is opened below, through the same `menu` sample the pad sends.
@@ -906,6 +966,7 @@ function runSmoke() {
         coreVersion: state.coreVersion,
         romsRoot: state.romsRoot,
         manage,
+        keypad,
         closeBlocked,
         backBlocked,
         letters,
@@ -929,6 +990,17 @@ app.whenReady().then(() => {
   // the same path a visible window does. The feed itself says when a game it started has the pad, so
   // nothing here watches this window's focus: that went to overlays and left navigation dead.
   pad.start(forward)
+  // The shared grid's host: its keys land in Play's own renderer rather than through SendInput, and
+  // the accent it tints with is the one the shell's Settings → Theme holds.
+  keyboard.start({
+    typed: (text) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('play:typed', text)
+    },
+    key: (vk) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('play:key', vk)
+    },
+    prefs: shellPrefs,
+  })
   if (SMOKE) {
     runSmoke()
     return
@@ -948,6 +1020,9 @@ app.whenReady().then(() => {
   })
 })
 
-app.on('will-quit', () => pad.stop())
+app.on('will-quit', () => {
+  keyboard.stop()
+  pad.stop()
+})
 
 app.on('window-all-closed', () => app.quit())

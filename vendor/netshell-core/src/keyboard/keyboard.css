@@ -1,0 +1,201 @@
+/* The keys are drawn in the shell's own theme: theme.css holds the fonts, the greys and the accent
+   defaults, and theme.js turns the saved prefs into the palette, the secondary, the dim and the font.
+   The only thing this page brings is --ui, the window's own scale. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  color: #ededed;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* The rounded panel from NetShell's keyboard: half transparent, so whatever is being typed into
+   still reads behind it, with the accent as a hairline and a faint wash in the top corner. */
+.panel {
+  padding: 13px 15px 10px;
+  background:
+    radial-gradient(360px 180px at 12% -20%, var(--accent-soft, transparent), transparent 72%),
+    rgba(2, 2, 4, 0.5);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--elev-3, 0 24px 60px rgba(0, 0, 0, 0.55));
+  backdrop-filter: blur(2px);
+}
+
+/* The text typed so far, with a blinking caret where the next key lands. */
+.preview {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: 11px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 9px);
+  font-size: 17px;
+  line-height: 1;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.caret {
+  flex: none;
+  width: 2px;
+  height: 19px;
+  margin: 0 1px;
+  background: var(--accent);
+  /* NetShell's caret fades out and back over one second, not a hard on/off blink. */
+  animation: blink 1s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The PIN pad: twelve keys, so they are centred and made larger, the way a number pad reads. */
+.rows.pin {
+  align-items: center;
+}
+
+.rows.pin .key {
+  width: calc(64px * var(--ui, 1));
+  height: calc(64px * var(--ui, 1));
+  font-size: calc(20px * var(--ui, 1));
+}
+
+.rows.pin .key.action {
+  width: calc(84px * var(--ui, 1));
+  font-size: calc(13px * var(--ui, 1));
+}
+
+.row {
+  display: flex;
+}
+
+/* A smaller keycap than the arcade panels get, but on the same display scale as everything else: the
+   window is WIDTH x HEIGHT times --ui, and so are the keys, the row indents and the type inside it,
+   so the grid keeps its proportions on a 4K television instead of shrinking into the middle. The
+   caps keep their own dark fill, because the panel behind them is half transparent and a bright
+   wallpaper would otherwise wash out the labels. */
+.panel .key {
+  width: calc(54px * var(--ui, 1));
+  height: calc(54px * var(--ui, 1));
+  margin: calc(2px * var(--ui, 1));
+  font-size: calc(14px * var(--ui, 1));
+  background: linear-gradient(180deg, rgba(28, 29, 33, 0.92), rgba(12, 13, 16, 0.92));
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.panel .key.action {
+  width: calc(68px * var(--ui, 1));
+}
+
+.panel .key.wide {
+  width: calc(178px * var(--ui, 1));
+}
+
+/* The preview line and the hint follow the smaller keys down. */
+.panel .preview {
+  min-height: calc(32px * var(--ui, 1));
+  margin-bottom: calc(9px * var(--ui, 1));
+  font-size: calc(16px * var(--ui, 1));
+}
+
+.panel .hint {
+  margin-top: calc(7px * var(--ui, 1));
+  font-size: calc(10.5px * var(--ui, 1));
+}
+
+.panel .badge {
+  top: 1px;
+  right: calc(3px * var(--ui, 1));
+  font-size: calc(9px * var(--ui, 1));
+}
+
+.key .compact {
+  display: none;
+}
+
+.key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-xs, 8px);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--speed, 140ms) ease, border-color var(--speed, 140ms) ease,
+    transform 90ms ease;
+}
+
+.key:hover {
+  background: linear-gradient(180deg, rgba(58, 60, 66, 0.95), rgba(24, 25, 29, 0.95));
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.key:active {
+  transform: translateY(1px);
+}
+
+/* The space bar, wide like a real one (NetShell uses the same trick). */
+.key.wide {
+  width: 160px;
+}
+
+/* Shift waiting for its next key, and caps lock / a held Ctrl, Alt or Win. */
+.key.on {
+  border-color: transparent;
+  background: var(--blend-fill);
+  color: var(--accent-ink);
+}
+
+/* The selection ring, readable at a glance while navigating with a controller. */
+.key.selected {
+  border-color: transparent;
+  background: var(--blend-fill-reverse);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--accent-line), 0 6px 18px -10px var(--accent-glow);
+}
+
+/* The shifted character, printed in the corner like a real keycap. */
+.badge {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.hint {
+  margin: 9px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}

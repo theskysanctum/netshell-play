@@ -63,6 +63,7 @@ because the check runs without a pad on purpose.
 | Close the start menu, back to the shelf | B or Back |
 | Move through Manage, choosing a control | D-pad / left stick |
 | Choose the focused control in Manage | A |
+| Type the RetroAchievements username or token | A on the field, then D-pad picks a key and A types it; Del deletes; Back or Start closes |
 | Close Manage, or leave the letter rail (Back never exits) | B or Back |
 
 Start opens a small card over the shelf rather than dropping straight into Manage: **Resume**,
@@ -103,12 +104,14 @@ Manage is the whole subsystem in five sections:
 | Folders | the games folder and the BIOS folder, **Create platform folders** — one `<slug>` folder per platform in the games folder and every drive pool — and **Rescan**, third control on the screen rather than something below the last platform row |
 | Platforms | one row per platform with games, showing the emulator and core it opens in (`RetroArch · stella`), with **Change…** to override that by hand and **Use default** to go back to Batocera's choice |
 | Emulators | every emulator the core knows, installed or not, with **Locate…** / **Change…** for one installed somewhere else and **Forget path** to drop a hand-picked location |
-| RetroAchievements | a username, applied to RetroArch, Dolphin and PCSX2 with the API key the shell saved in Settings → Credentials; the pane says whether a key is there instead of asking for one |
+| RetroAchievements | a username, applied to RetroArch, Dolphin and PCSX2 with the API key the shell saved in Settings → Credentials; the pane says whether a key is there instead of asking for one, and A on either field opens the keys so the pad types the username and token itself |
 | Activity | what the last actions did, one line each |
 
 While it is open the shelf does not move — the screen is a place, not an overlay you can drive both at
-once. The username and token fields take what a keyboard types into them; the pad moving the focus
-away is what leaves them, and nothing else on the screen reads the keyboard.
+once. The username and token fields are the pad's own keys: A on a field opens them, the d-pad
+picks one and A types it, Del deletes, and Back or Start puts them away, so a couch never needs a
+keyboard. The grid itself is the one every program shows — `vendor/netshell-core/src/keyboard` — the
+same page the launcher's keyboard does, with Play's own window and preload around it.
 
 The screen is the pad's: focus is the pointer, the d-pad moves it control by control in the order the
 sections are read, and the body scrolls to keep the focused control on screen — the pad has no scroll

@@ -24,4 +24,10 @@ contextBridge.exposeInMainWorld('netshellPlay', {
   apiKeys: () => ipcRenderer.invoke('play:api-keys'),
   close: () => ipcRenderer.invoke('play:close'),
   onInput: (callback) => ipcRenderer.on('play:input', (_event, payload) => callback(payload)),
+  // The shared key grid: A on a field asks for it, the pad's events drive it in the main process,
+  // and its keys arrive here already addressed to the field that has focus.
+  showKeys: () => ipcRenderer.send('play:show-keys'),
+  hideKeys: () => ipcRenderer.send('play:hide-keys'),
+  onTyped: (callback) => ipcRenderer.on('play:typed', (_event, text) => callback(String(text))),
+  onKey: (callback) => ipcRenderer.on('play:key', (_event, vk) => callback(Number(vk))),
 })
