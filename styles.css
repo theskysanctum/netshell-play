@@ -286,17 +286,20 @@ body::before {
   background: transparent;
   font: inherit;
   text-align: left;
-  transition: background 110ms ease, border-color 110ms ease, transform 110ms ease;
+  transition: background 110ms ease, border-color 110ms ease, padding 110ms ease;
 }
 
 .game:hover {
   background: rgba(255, 255, 255, 0.045);
 }
 
+/* The 4px shift is the row's own padding, not a transform: a translated row reaches past the
+   list and widens its scrollable overflow, and Chromium then lays all 817 rows out again — the
+   larger half of 122ms for one press. Padding moves the text without touching the list's box. */
 .game.selected {
+  padding-left: 22px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), rgba(255, 255, 255, 0.03));
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  transform: translateX(4px);
 }
 
 .game .title {

@@ -62,6 +62,14 @@ let startMenuOpen = false
 // to sit in front of every title.
 const INDEX_KEYS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 let bucketFirst = new Map() // first game index under each rail key, for the platform on screen
+// The rows the shelf was built with, and the rail's keys, kept beside the platform they belong to:
+// a press moves the selection between them rather than building 817 rows again for one title.
+// Rebuilding them measured 220ms a press, and a letter jump 646ms.
+let rowCache = []
+let indexKeys = []
+// The hero's picture, kept while it stays the same one: removing and re-inserting the same file
+// on every press is a reload of it, and a flicker over the hero.
+let heroArtUrl = null
 
 function platform() {
   return state.platforms[platformIndex] || null
@@ -276,6 +284,7 @@ function renderPlatforms() {
 
 function renderGames() {
   gamesEl.textContent = ''
+  rowCache = []
   const current = platform()
   const games = current ? current.games : []
   bucketFirst = new Map()
@@ -283,13 +292,13 @@ function renderGames() {
     const bucket = bucketOf(entry.title)
     if (bucket && !bucketFirst.has(bucket)) bucketFirst.set(bucket, index)
   })
+  // Built into a fragment, so the shelf is laid out once per platform instead of once a row.
+  const fragment = document.createDocumentFragment()
   games.forEach((entry, index) => {
     const row = document.createElement('button')
     row.type = 'button'
     row.className = 'game'
     row.setAttribute('role', 'option')
-    row.setAttribute('aria-selected', String(index === gameIndex))
-    row.classList.toggle('selected', index === gameIndex)
 
     const title = document.createElement('span')
     title.className = 'title'
@@ -304,31 +313,61 @@ function renderGames() {
       selectGame(index)
       launchSelected()
     })
-    gamesEl.append(row)
+    fragment.append(row)
+    rowCache.push(row)
   })
-  keepVisible(gamesEl, gamesEl.children[gameIndex], 'y')
+  gamesEl.append(fragment)
+  paintSelection()
+  keepVisible(gamesEl, rowCache[gameIndex], 'y')
   emptyEl.hidden = games.length > 0
   renderIndex()
 }
 
-/** The rail, redrawn with what the platform on screen actually has. */
+/**
+ * Marks the selected row and clears the one before it — all a press changes. The two class names
+ * are a fraction of a millisecond; throwing the list away and building it again was 220ms.
+ */
+function paintSelection(previous = gameIndex) {
+  const before = rowCache[previous]
+  if (before) {
+    before.classList.remove('selected')
+    before.setAttribute('aria-selected', 'false')
+  }
+  const after = rowCache[gameIndex]
+  if (after) {
+    after.classList.add('selected')
+    after.setAttribute('aria-selected', 'true')
+  }
+}
+
+/** The rail, built with what the platform on screen actually has. */
 function renderIndex() {
-  const selected = game()
-  const activeKey = selected ? bucketOf(selected.title) : ''
   indexEl.textContent = ''
-  INDEX_KEYS.forEach((key, position) => {
+  indexKeys = []
+  INDEX_KEYS.forEach((key) => {
     const available = bucketFirst.has(key)
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'index-key'
     button.textContent = key
     button.disabled = !available
-    button.classList.toggle('active', key === activeKey)
     button.setAttribute('aria-label', available ? `Jump to titles under ${key}` : `Nothing under ${key}`)
     button.addEventListener('click', () => jumpToBucket(key))
     indexEl.append(button)
+    indexKeys.push(button)
   })
   indexEl.hidden = bucketFirst.size === 0
+  paintIndex()
+}
+
+/** Marks the rail key the selected title files under. The keys stay, so this is all a press moves. */
+function paintIndex() {
+  const selected = game()
+  const activeKey = selected ? bucketOf(selected.title) : ''
+  INDEX_KEYS.forEach((key, position) => {
+    const button = indexKeys[position]
+    if (button) button.classList.toggle('active', key === activeKey)
+  })
 }
 
 /** Jumps the list to the first title under a rail key. */
@@ -346,7 +385,10 @@ function jumpToBucket(key) {
 function stepLetters(step) {
   if (bucketFirst.size === 0) return
   const here = INDEX_KEYS.indexOf(bucketOf((game() || {}).title))
-  let at = here
+  // A title with no bucket — a "[BIOS]" file — is before the '0' bin going forward and after the
+  // 'Z' one going back, so the step lands on the first or the last bin there is; started at -1, a
+  // step back reached 'Y' and skipped 'Z'.
+  let at = here < 0 ? (step > 0 ? -1 : INDEX_KEYS.length) : here
   for (let count = 0; count < INDEX_KEYS.length; count += 1) {
     at = (at + step + INDEX_KEYS.length) % INDEX_KEYS.length
     if (bucketFirst.has(INDEX_KEYS[at])) {
@@ -382,12 +424,16 @@ function renderHero() {
     }`
   }
   heroInitial.textContent = entry.art ? '' : initialOf(entry.title)
-  heroArt.querySelector('img')?.remove()
-  if (entry.art) {
-    const image = document.createElement('img')
-    image.alt = ''
-    image.src = entry.art
-    heroArt.prepend(image)
+  // Only a different picture is swapped in: the same file re-inserted is a reload of it.
+  if (heroArtUrl !== (entry.art || '')) {
+    heroArtUrl = entry.art || ''
+    heroArt.querySelector('img')?.remove()
+    if (entry.art) {
+      const image = document.createElement('img')
+      image.alt = ''
+      image.src = entry.art
+      heroArt.prepend(image)
+    }
   }
   playButton.disabled = busy || !current.emulator
   document.getElementById('play-label').textContent = busy ? 'Starting…' : 'Play'
@@ -413,9 +459,15 @@ function selectPlatform(index) {
 function selectGame(index) {
   const current = platform()
   if (!current || !current.games.length) return
-  gameIndex = Math.max(0, Math.min(current.games.length - 1, index))
+  const next = Math.max(0, Math.min(current.games.length - 1, index))
+  const previous = gameIndex
+  gameIndex = next
   setStatus('')
-  renderGames()
+  // No other title under the cursor — a press past either end — moves nothing on the shelf.
+  if (next === previous) return
+  paintSelection(previous)
+  paintIndex()
+  keepVisible(gamesEl, rowCache[gameIndex], 'y')
   renderHero()
 }
 
