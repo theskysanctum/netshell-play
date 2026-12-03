@@ -1,8 +1,12 @@
 'use strict'
 
 // The whole frontend is one selection: which platform, which game on it. Everything on screen is a
-// view of that pair, so the pad, the keyboard and a click all do the same thing and there is no
-// second source of truth to fall out of step.
+// view of that pair, so the pad and a click do the same thing and there is no second source of truth
+// to fall out of step.
+//
+// The pad is the only way through it: the keyboard is not a second set of controls, so nothing here
+// listens for its keys. A username or token typed into Manage is the browser's own text entry, which
+// needs no handler of this page's.
 //
 // The Manage screen is the library's own settings — the folders and the emulator each platform opens
 // in — which used to be a second window in NetShell ROMs. It is a screen over the shelf rather than
@@ -1011,55 +1015,13 @@ manageRescanButton.addEventListener('click', async () => {
 
 // ---- input -----------------------------------------------------------------------------------
 
-document.addEventListener('keydown', (event) => {
-  const key = event.key
-  const field = event.target && event.target.tagName
-  const typing = field === 'INPUT' || field === 'TEXTAREA' || field === 'SELECT'
-  // A username or token is typed here, so every letter that is not navigation belongs to the field.
-  if (typing) {
-    if (key === 'Escape') event.target.blur()
-    return
-  }
-  if (startMenuOpen) {
-    // The menu is a place of its own: the arrows walk its rows, and Enter or Space is the row's own.
-    if (key === 'Escape' || key === 'm' || key === 'M') closeStartMenu()
-    else if (key === 'ArrowUp' || key === 'ArrowLeft') moveStartFocus(-1)
-    else if (key === 'ArrowDown' || key === 'ArrowRight') moveStartFocus(1)
-    else return
-    event.preventDefault()
-    return
-  }
-  if (key === 'Escape') back()
-  else if (key === 'm' || key === 'M') {
-    if (managing) closeManage()
-    else toggleStartMenu()
-  } else if (managing) {
-    // The screen is a place, not an overlay over a list: nothing under it moves while it is open,
-    // and the arrows walk the controls instead of the shelf behind them.
-    if (key === 'ArrowUp' || key === 'ArrowLeft') moveManageFocus(-1)
-    else if (key === 'ArrowDown' || key === 'ArrowRight') moveManageFocus(1)
-    else if (key === 'Enter' || key === ' ') activateManageFocus()
-    else return
-    event.preventDefault()
-    return
-  } else if (key === 'PageUp') selectPlatform(platformIndex - 1)
-  else if (key === 'PageDown') selectPlatform(platformIndex + 1)
-  else if (key === 'ArrowLeft') move('left')
-  else if (key === 'ArrowRight') move('right')
-  else if (key === 'ArrowUp') move('up')
-  else if (key === 'ArrowDown') move('down')
-  else if (key === 'Enter' || key === ' ') launchSelected()
-  else return
-  event.preventDefault()
-})
-
 playButton.addEventListener('click', () => launchSelected())
 
 if (api && typeof api.onInput === 'function') {
   api.onInput((event) => {
     if (!event) return
     if (event.type === 'pad') {
-      padEl.textContent = event.name ? `Pad: ${event.name}` : 'Pad: none detected — keyboard still works'
+      padEl.textContent = event.name ? `Pad: ${event.name}` : 'Pad: none detected'
       return
     }
     if (event.type === 'menu') {
@@ -1100,7 +1062,7 @@ async function showPad() {
   if (!api || typeof api.pad !== 'function') return
   try {
     const found = await api.pad()
-    padEl.textContent = found && found.name ? `Pad: ${found.name}` : 'Pad: none detected — keyboard still works'
+    padEl.textContent = found && found.name ? `Pad: ${found.name}` : 'Pad: none detected'
   } catch {
     padEl.textContent = ''
   }

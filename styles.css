@@ -488,20 +488,6 @@ body::before {
   text-transform: uppercase;
 }
 
-kbd {
-  display: inline-block;
-  min-width: 24px;
-  margin-right: 4px;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
-  font: inherit;
-  font-size: 13px;
-  text-align: center;
-}
-
 .pad {
   margin-left: auto;
   font-size: 14px;

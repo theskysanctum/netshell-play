@@ -801,10 +801,9 @@ function runSmoke() {
     } catch (error) {
       errors.push(`manage: ${error.message}`)
     }
-    // The start menu is opened the way the pad opens it — Start arrives as the same key event the
-    // renderer's own handler reads — so the rows, the focus and the way out are all exercised.
     // The window cannot be closed from outside: a close asked for here is turned down, and the
-    // flag the Exit row sets is what lets the real one (and the end of this run) through.
+    // flag the Exit row sets is what lets the real one (and the end of this run) through. The start
+    // menu itself is opened below, through the same `menu` sample the pad sends.
     let closeBlocked = false
     try {
       window.close()
@@ -815,9 +814,11 @@ function runSmoke() {
     }
     let startMenu = null
     try {
+      // The start menu opens on Start, which reaches the renderer as the pad's own `menu` sample.
+      window.webContents.send('play:input', { type: 'menu' })
+      await new Promise((resolve) => setTimeout(resolve, 120))
       startMenu = await window.webContents.executeJavaScript(
         `(() => {
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }))
           const menu = document.getElementById('start-menu')
           const rows = [...menu.querySelectorAll('.start-row')]
           const read = {
@@ -845,9 +846,8 @@ function runSmoke() {
           })`,
         )
       const before = await read()
-      await window.webContents.executeJavaScript(
-        `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })), true`,
-      )
+      // The d-pad's Left, as the pad sends it: the rail is the triggers' alone.
+      window.webContents.send('play:input', { type: 'nav', direction: 'left' })
       await new Promise((resolve) => setTimeout(resolve, 80))
       const afterLeft = await read()
       window.webContents.send('play:input', { type: 'trigger', direction: 'right' })
@@ -869,13 +869,11 @@ function runSmoke() {
     } catch (error) {
       errors.push(`letters: ${String((error && error.message) || error)}`)
     }
-    // Back on the bare shelf is not an exit: the same Esc or B that leaves the menu and Manage must
-    // not close the program from the shelf itself.
+    // Back on the bare shelf is not an exit: the same B that leaves the menu and Manage must not
+    // close the program from the shelf itself.
     let backBlocked = false
     try {
-      await window.webContents.executeJavaScript(
-        `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), document.getElementById('start-menu').hidden`,
-      )
+      window.webContents.send('play:input', { type: 'back' })
       await new Promise((resolve) => setTimeout(resolve, 250))
       backBlocked = !window.isDestroyed()
     } catch (error) {

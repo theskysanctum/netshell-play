@@ -47,26 +47,30 @@ pad through koffi, and without it the program will not start.
 
 ## Controls
 
-| Action | Pad | Keyboard |
-| --- | --- | --- |
-| Change platform | L1 / R1 | `PageUp` / `PageDown` |
-| Change game | D-pad / left stick up and down | `↑` `↓` |
-| Jump to a letter | L2 / R2 (LT / RT), the rail's only control | — |
-| Play | A | `Enter` or `Space` |
-| Open the start menu | Start | `M` |
-| Move through the start menu | D-pad / left stick | arrow keys |
-| Choose a start-menu row | A | `Enter` or `Space` |
-| Close the start menu, back to the shelf | B or Back | `Esc` |
-| Move through Manage, choosing a control | D-pad / left stick | arrow keys |
-| Choose the focused control in Manage | A | `Enter` or `Space` |
-| Close Manage, or leave the letter rail (Back never exits) | B or Back | `Esc` |
+Play is controller only, and it does not open without one: the launcher's tile says what to connect,
+and started from this folder it shows the same message and quits. `--smoke` is the only exception,
+because the check runs without a pad on purpose.
+
+| Action | Pad |
+| --- | --- |
+| Change platform | L1 / R1 |
+| Change game | D-pad / left stick up and down |
+| Jump to a letter | L2 / R2 (LT / RT), the rail's only control |
+| Play | A |
+| Open the start menu | Start |
+| Move through the start menu | D-pad / left stick |
+| Choose a start-menu row | A |
+| Close the start menu, back to the shelf | B or Back |
+| Move through Manage, choosing a control | D-pad / left stick |
+| Choose the focused control in Manage | A |
+| Close Manage, or leave the letter rail (Back never exits) | B or Back |
 
 Start opens a small card over the shelf rather than dropping straight into Manage: **Resume**,
 **Manage the library**, **Exit to NetShell**. Exit closes Play and leaves you at the shell, and it is
 the only way out: the window has no frame, `Alt`+`F4` and any other request to close it are turned
 down, and a renderer that has crashed takes the window down itself rather than leaving no menu to
-leave by. Back is not one of the ways out either: B or `Esc` closes the start menu, the Manage screen
-or the letter rail, and on the bare shelf it does nothing at all. Windows signing out is allowed through as well. While Play is up, NetShell's bar stays
+leave by. Back is not one of the ways out either: B closes the start menu, the Manage screen or the
+letter rail, and on the bare shelf it does nothing at all. Windows signing out is allowed through as well. While Play is up, NetShell's bar stays
 down and its Windows-key launcher does not come up over the shelf, so the start menu is also the
 only door back to the shell.
 
@@ -103,8 +107,8 @@ Manage is the whole subsystem in five sections:
 | Activity | what the last actions did, one line each |
 
 While it is open the shelf does not move — the screen is a place, not an overlay you can drive both at
-once. Typing in the username and token fields is typing: the navigation keys and `M` are left to the
-field, and `Esc` leaves it rather than closing the screen.
+once. The username and token fields take what a keyboard types into them; the pad moving the focus
+away is what leaves them, and nothing else on the screen reads the keyboard.
 
 The screen is the pad's: focus is the pointer, the d-pad moves it control by control in the order the
 sections are read, and the body scrolls to keep the focused control on screen — the pad has no scroll
