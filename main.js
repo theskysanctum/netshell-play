@@ -664,8 +664,66 @@ function createWindow({ show = true } = {}) {
   return mainWindow
 }
 
+// Whether the feed has named a pad, and the check waiting for the first one to be named.
+let padHere = false
+let answeredPad = null
+
 function forward(event) {
+  // The feed reports the pad it has as a change, so its first name is a controller in hand — which
+  // is what decides whether the shelf opens at all (see whenPadIsHere).
+  if (event && event.type === 'pad' && event.name) {
+    padHere = true
+    if (answeredPad) answeredPad(true)
+  }
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('play:input', event)
+}
+
+/**
+ * Whether a controller is in hand, from the feed that already carries navigation: its first sample
+ * naming a pad. A pad that is paired but asleep reports nothing, so two seconds are waited rather
+ * than one tick.
+ */
+function whenPadIsHere(timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (value) => {
+      if (settled) return
+      settled = true
+      answeredPad = null
+      resolve(Boolean(value))
+    }
+    if (padHere) {
+      finish(true)
+      return
+    }
+    answeredPad = finish
+    setTimeout(() => finish(false), timeoutMs)
+  })
+}
+
+/**
+ * Play is controller only: with no pad it is a fullscreen shelf nothing can be driven on, and the
+ * launcher that would take the keyboard back is behind it. So it says what to connect and quits,
+ * rather than opening a screen with no way through it.
+ */
+async function refuseNoController() {
+  console.log('Play: no controller — not opening')
+  try {
+    await dialog.showMessageBox({
+      type: 'info',
+      title: 'NetShell Play',
+      message: 'Connect a controller to open Play.',
+      detail:
+        'Play is controller only: the shelf, the letter rail and the menu are the pad’s. Plug one in, or pair it, then start Play again.',
+      buttons: ['OK'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    })
+  } catch {
+    // A dialog that could not open is still no library: quitting is the answer either way.
+  }
+  quitNow()
 }
 
 registerHandlers()
@@ -877,9 +935,18 @@ app.whenReady().then(() => {
     runSmoke()
     return
   }
-  createWindow()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  // Play is controller only. Started from its checkout with no pad — by its folder, or by the
+  // Store — it says what to connect and quits rather than opening a shelf nothing can drive. The
+  // launcher's own tile is refused before it gets this far, with the same words.
+  whenPadIsHere().then((here) => {
+    if (!here) {
+      refuseNoController()
+      return
+    }
+    createWindow()
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
   })
 })
 
